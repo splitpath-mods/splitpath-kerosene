@@ -1,4 +1,4 @@
-KEROSENE CUSTOM THEMES
+SPLITPATH-KEROSENE CUSTOM THEMES
 ======================
 
 Put a theme file (anything.ini) in this folder, open the menu, and pick it in
@@ -44,7 +44,7 @@ SIZES  (fractions of the screen, like the defaults below)
   glow_size = 0               glow size in pixels
 
 IMAGES  (PNG)
-  logo_image                  replaces the Kerosene logo in the banner (logo_scale = 1.0 sizes it)
+  logo_image                  replaces the splitpath-kerosene logo in the banner (logo_scale = 1.0 sizes it)
   banner_image                stretched over the banner      (banner_image_opacity = 0-1)
   background_image            stretched behind the rows      (background_image_opacity = 0-1)
   selection_image             replaces the selected-row highlight (selection_image_opacity = 0-1)

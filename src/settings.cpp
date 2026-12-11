@@ -69,7 +69,7 @@ void load() {
         const std::string v = util::lower(util::trim(ini.get(ui::hotkeyIniKey(h), "auto")));
         s.keys[i] = (v.empty() || v == "auto") ? 0 : ui::keyFromName(v);
         if (!s.keys[i] && !v.empty() && v != "auto")
-            util::log("settings: %s = %s is not a key Kerosene can use; using %s", ui::hotkeyIniKey(h), v.c_str(),
+            util::log("settings: %s = %s is not a key splitpath-kerosene can use; using %s", ui::hotkeyIniKey(h), v.c_str(),
                       ui::keyName(ui::autoHotkey(h)).c_str());
     }
     // A key the emulator uses would do both (F7 is larp's first-person view since larp 4.3: issue #5): back to
@@ -131,36 +131,36 @@ int buildMenu() {
         .real("Position Y", &s.y, 0.0f, 0.40f, 0.005f, "%.3f", "Vertical position (0 = top edge).", persist)
         .real("Menu Width", &s.width, 0.20f, 0.34f, 0.005f, "%.3f", "Width as a fraction of the screen.", persist)
         .list("Accent Color", &s.accent, accents, "Neon accent for the selection bar, sliders and gradients. Christmas (Limited) adds a red and green banner, falling snow and a candy-cane title bar. "
-              "Custom themes: drop a .ini file in Kerosene\\themes and it's listed here (see themes\\README.txt). "
+              "Custom themes: drop a .ini file in splitpath-kerosene\\themes and it's listed here (see themes\\README.txt). "
               "A theme file you're editing is re-read as soon as you save it.", persist)
-        .action("Reload Themes", "Re-scan Kerosene\\themes for theme files (also done every time the menu opens).", [] {
+        .action("Reload Themes", "Re-scan splitpath-kerosene\\themes for theme files (also done every time the menu opens).", [] {
             int n = ui::reloadThemes();
             util::notify("%d custom theme%s found", n, n == 1 ? "" : "s");
         })
-        .toggle("Show Logo Banner", &s.showLogo, "The Kerosene banner (Kerosene\\banner.png) in the header, or the drawn wordmark.", persist)
+        .toggle("Show Logo Banner", &s.showLogo, "The splitpath-kerosene banner (splitpath-kerosene\\banner.png) in the header, or the drawn wordmark.", persist)
         .toggle("Snow", &s.snow, "Falling snow in the banner on the Christmas theme (and custom themes with snow=1). Off: the menu is completely still while you aren't moving through it.", persist)
         .toggle("Footer Key Hints", &s.showHints, "Show the controls under the menu.", persist)
         .toggle("Pricedown Headings", &s.pricedown, "Page titles in the GTA Pricedown font. Off: the overlay's Segoe UI.", persist)
         .list("Language", &g_languageChoice, i18n::languages(), "Saved to settings.ini; reload the plugin for the new language to take effect.", [] {
             ui::settings.language = g_languageChoice == 1 ? "zh-CN" : "en-US";
             save();
-            util::notify("Language saved: %s. Reload Kerosene to apply it.", ui::settings.language.c_str());
+            util::notify("Language saved: %s. Reload splitpath-kerosene to apply it.", ui::settings.language.c_str());
         })
         .real("Text Vertical Nudge", &s.textNudge, -0.30f, 0.30f, 0.02f, "%+.2f", "Raise or lower text inside its rows if it sits off-centre on your setup.", persist)
         .toggle("Experimental Options", &s.experimental,
                 "EXP options are built on natives whose GTA VI arguments aren't confirmed in game yet. Off: they're locked.", persist)
         .toggle("Clean Recording Mode", &s.cleanMode,
-                "For OBS: while the menu is closed, Kerosene draws nothing (no marker, freecam bar or notifications). Hotkey: see Hotkeys.")
+                "For OBS: while the menu is closed, splitpath-kerosene draws nothing (no marker, freecam bar or notifications). Hotkey: see Hotkeys.")
         .link("Hotkeys", keysM, "The keys that open the menu, toggle clean recording, Ghost Observer, Noclip and First Person. Press one, then the new key.")
         .link("Diagnostics", diag, "What this game build supports, checked live.")
-        .action("Reload Data Files", "Re-read vehicles.txt, peds.txt, bookmarks.txt and locations.txt from the Kerosene folder.", [] {
+        .action("Reload Data Files", "Re-read vehicles.txt, peds.txt, bookmarks.txt and locations.txt from the splitpath-kerosene folder.", [] {
             models::load();
             bookmarks::load();
             locations::load();
             util::notify("Data files reloaded");
             addons::event(KEROSENE_EVENT_DATA_RELOADED);
         })
-        .action("Turn Everything Off", "Switch off every Kerosene effect: player, world, visuals, NPC, freecam, noclip, Lua scripts.", [] {
+        .action("Turn Everything Off", "Switch off every splitpath-kerosene effect: player, world, visuals, NPC, freecam, noclip, Lua scripts.", [] {
             freecam::ghost(false);
             freecam::setActive(false);
             noclip::off();
@@ -170,7 +170,7 @@ int buildMenu() {
             visuals::reset();
             npc::reset();
             luaapi::stopAll(true);
-            util::notify("All Kerosene effects off");
+            util::notify("All splitpath-kerosene effects off");
             addons::event(KEROSENE_EVENT_EFFECTS_OFF);
         })
         .action("Reset UI", "Default position, size and colours.", [] {
@@ -181,7 +181,7 @@ int buildMenu() {
             save();
             util::notify("Menu UI reset");
         })
-        .action("Unload Kerosene", "Turns everything off and ignores the menu key until the game restarts (or ViceHook's Insert reload).", [] {
+        .action("Unload splitpath-kerosene", "Turns everything off and ignores the menu key until the game restarts (or ViceHook's Insert reload).", [] {
             freecam::ghost(false);
             freecam::setActive(false);
             noclip::off();
@@ -195,7 +195,7 @@ int buildMenu() {
             luaapi::stopAll(false);  // still remembered: they start again with Kerosene
             ui::close();
             g_unloaded = true;
-            util::notify("Kerosene unloaded");
+            util::notify("splitpath-kerosene unloaded");
         })
         .link("About", about, "Version, credits and licences.");
 
@@ -267,8 +267,8 @@ int buildMenu() {
     };
 
     ui::get(diag).rebuild = [](ui::Menu& m) {
-        m.info("Kerosene", "Plugin version.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
-            .info("Game Build", "Kerosene was built and checked against " KEROSENE_GAME_BUILD_STR ".", [] {
+        m.info("splitpath-kerosene", "Plugin version.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
+            .info("Game Build", "splitpath-kerosene was built and checked against " KEROSENE_GAME_BUILD_STR ".", [] {
                 uint32_t v = getGameVersion();
                 return v == KEROSENE_GAME_BUILD ? std::string(KEROSENE_GAME_BUILD_STR " (OK)") : util::fmt("%u (untested)", v);
             })
@@ -276,7 +276,7 @@ int buildMenu() {
                 uint32_t v = getHookVersion();
                 return util::fmt("%u.%u.%u", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
             })
-            .info("One Copy Check", "Only one copy of Kerosene runs a game: any other copy in the mods folder waits (or, if it's older "
+            .info("One Copy Check", "Only one copy of splitpath-kerosene runs a game: any other copy in the mods folder waits (or, if it's older "
                   "than 0.9.1, is stopped and named in a notification), so nothing happens twice.", [] { return instance::status(); })
             .info("Vehicle Models", "Accepted by the game / checked / listed.", [] {
                 return util::fmt("%d / %d / %zu", models::accepted(models::VEHICLES), models::checked(models::VEHICLES), models::list(models::VEHICLES).size());
@@ -300,10 +300,11 @@ int buildMenu() {
     };
 
     ui::get(about)
-        .info("Kerosene", "A story-mode menu for GTA VI, built on the ViceHook SDK, by ACDevkit and the Kerosene contributors "
-              "(github.com/ACDevkit/Kerosene, kerosene.gg, MIT).", [] { return std::string("v" KEROSENE_VERSION_STRING); })
-        .info("This Build", "The splitpath-mods fork of Kerosene (github.com/splitpath-mods/Kerosene): Lua Scripts, Bodyguards & Peds, "
-              "Duel, Police Traffic and Increased Mass on top of ACDevkit's Kerosene. Not an official Kerosene release.")
+        .info("splitpath-kerosene", "A story-mode menu for GTA VI, built on the ViceHook SDK: the splitpath-mods fork of Kerosene "
+              "(github.com/splitpath-mods/splitpath-kerosene). Not an official Kerosene release.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
+        .info("Original: Kerosene", "splitpath-kerosene is Kerosene by ACDevkit and the Kerosene contributors (github.com/ACDevkit/Kerosene, "
+              "kerosene.gg, MIT), with Lua Scripts, Bodyguards & Peds, Duel, Police Traffic and Increased Mass added. All credit for "
+              "Kerosene itself goes to them.")
         .info("Target", "", [] { return std::string(KEROSENE_GAME_BUILD_STR); })
         .info("ViceHook", "Script hook, overlay and spawn calls: github.com/0x000NULL/vicehook (MIT).")
         .info("GTA VI NativeDB", "Native names and signatures: ScriptHook VI's NativeDB (CC BY 4.0), github.com/modpapi/scripthook-vi.")
@@ -331,12 +332,12 @@ int buildMenu() {
         .info("Body Shape", "Body sliders, size, face, fit and bounce: the Modmee Character Editor by Modmee (github.com/Modmee), built on the research of KLVS and Z-ROX; body control names from SixNG by holdmysocks.")
         .info("Hotkeys under larp", "The menu off larp's F5 and F8, and keys of their own for Nerr and MiniXS: Marek-Codex (github.com/Marek-Codex), pull request #49.")
         .info("Vehicle Mods", "Live custom paint from the game's own paint catalog, and nitrous: Marek-Codex, pull request #23, after VISE by letilav0 (MIT).")
-        .info("Lua Scripts", "Lua 5.4.7 by Lua.org, PUC-Rio (MIT), built in. The API is named after Stand's Lua API; Kerosene's code is its own.")
+        .info("Lua Scripts", "Lua 5.4.7 by Lua.org, PUC-Rio (MIT), built in. The API is named after Stand's Lua API; splitpath-kerosene's code is its own.")
         .info("Increased Mass", "Follows MenyooSP's heavy-mass behaviour (github.com/MAFINS/MenyooSP, GPL-3.0), written again for this game; "
               "no Menyoo code is included.")
         .info("Bodyguards & Peds", "The feature set of Simple Trainer's bodyguard and ped menus, as an independent rewrite.")
         .info("SDL 3", "In the larp zip, for larp builds without one: the official SDL3.dll (zlib licence), libsdl.org.")
-        .info("Offline Only", "Story mode only. Kerosene never touches online play.");
+        .info("Offline Only", "Story mode only. splitpath-kerosene never touches online play.");
     return id;
 }
 

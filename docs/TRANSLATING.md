@@ -1,9 +1,9 @@
-# Translating Kerosene
+# Translating splitpath-kerosene
 
 *The translation system and the Simplified Chinese translation are by [xuanwoa](https://github.com/xuanwoa)
 ([pull request #15](https://github.com/ACDevkit/Kerosene/pull/15), 0.10.0).*
 
-This guide describes how to maintain Kerosene's in-game translations. It is for human contributors and translation
+This guide describes how to maintain splitpath-kerosene's in-game translations. It is for human contributors and translation
 agents working on locale files, not for translating the game's own files or identifiers.
 
 ## Locale files
@@ -91,9 +91,9 @@ cmd /c build.bat
 The locale validator checks file format and verifies that text placeholders match the English source. The build writes
 `build/Kerosene.asi`; it does not create a release package and does not require `ViceHook.dll` to be shipped.
 
-For an in-game check, copy `build/Kerosene.asi` and the repository's `data/` folder as `Kerosene` into the emulator's
+For an in-game check, copy `build/Kerosene.asi` and the repository's `data/` folder as `splitpath-kerosene` into the emulator's
 mods folder next to `ViceHook.dll`. Select Simplified Chinese in the generated settings or set `language=zh-CN` in
-`Kerosene/settings.ini`, then open the menu and exercise the changed area.
+`splitpath-kerosene/settings.ini`, then open the menu and exercise the changed area.
 
 ## Review checklist
 

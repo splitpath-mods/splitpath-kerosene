@@ -454,7 +454,7 @@ void loadSaved() {
     }
 }
 void saveSaved() {
-    std::string out = "# Kerosene loadouts: name|weapon hashes (hex), any order. Edit freely while the game is closed.\n";
+    std::string out = "# splitpath-kerosene loadouts: name|weapon hashes (hex), any order. Edit freely while the game is closed.\n";
     for (const Loadout& lo : g_saved) {
         out += lo.name + "|";
         for (size_t i = 0; i < lo.weapons.size(); ++i) out += util::fmt("%s%08X", i ? "," : "", lo.weapons[i]);
@@ -522,7 +522,7 @@ void buildLoadoutMenus() {
         m.link("Build a Loadout", g_builderMenu,
                "Pick each place yourself: 2 long guns, 2 handguns, a melee weapon and a throwable. Starts from what you carry.",
                [] { setSlots(current(game::me(), "").weapons); });
-        m.action("Save What I Carry...", "Keep your current weapons as a loadout of your own (Kerosene\\loadouts.txt).", [] {
+        m.action("Save What I Carry...", "Keep your current weapons as a loadout of your own (splitpath-kerosene\\loadouts.txt).", [] {
             ui::textInput("Name this loadout:", util::fmt("Loadout %zu", g_saved.size() + 1), [](const std::string& s) {
                 Loadout lo = current(game::me(), cleanName(s, util::fmt("Loadout %zu", g_saved.size() + 1)));
                 if (lo.weapons.empty()) return util::notify("You aren't carrying any weapons to save");

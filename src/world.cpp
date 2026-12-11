@@ -106,7 +106,7 @@ std::string census(const std::vector<Entity>& all) {
     for (int t = 0; t < 16; ++t)
         if (types[t]) s += util::fmt(" %d:%d", t, types[t]);
     if (other) s += util::fmt(" other:%d", other);
-    return s + util::fmt(", mission-entity flag %d, Kerosene's %d", mission, ours);
+    return s + util::fmt(", mission-entity flag %d, splitpath-kerosene's %d", mission, ours);
 }
 
 // ---- Clear Area ----
@@ -291,7 +291,7 @@ int buildWorld() {
               "Everything: peds, vehicles, and (with Experimental Options on) the game's own area clear for fires, "
               "projectiles and debris. Peds: people only. Vehicles: vehicles and the people in them.")
         .action("Clear Area",
-                "Removes the peds and vehicles around you, also the ones you spawned with Kerosene. Keeps you, your "
+                "Removes the peds and vehicles around you, also the ones you spawned with splitpath-kerosene. Keeps you, your "
                 "bodyguards, anyone riding with you and your current and last vehicle. The notification says how many "
                 "went. New ones keep arriving: set the densities to None to keep it empty.",
                 [] { clearNow(); })

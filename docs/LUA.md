@@ -1,19 +1,19 @@
-# Kerosene Lua scripts
+# splitpath-kerosene Lua scripts
 
-Kerosene runs your own `.lua` scripts, in story mode. A script adds its own page to the menu, calls the game's natives,
+splitpath-kerosene runs your own `.lua` scripts, in story mode. A script adds its own page to the menu, calls the game's natives,
 spawns peds and vehicles and runs code every frame. Edit a script, press **Reload Running Scripts**, and the change is in
-the game: no Visual Studio, no rebuilding Kerosene.
+the game: no Visual Studio, no rebuilding splitpath-kerosene.
 
 The API has the same shape as Stand's Lua API (`menu`, `util`, `entities`, `players`, `memory`, `v3`), so scripts
-written for it read alike and much of what you know carries over. It is Kerosene's own, though, and offline only:
+written for it read alike and much of what you know carries over. It is splitpath-kerosene's own, though, and offline only:
 there are no other players, and nothing here touches the network.
 
 ## Using scripts
 
-- Put `.lua` files in `mods\Kerosene\scripts\`.
+- Put `.lua` files in `mods\splitpath-kerosene\scripts\`.
 - Open **Lua Scripts** on the main menu. Each script has a switch: switch it on, and its own page shows up below it.
 - Scripts that are running when the game closes start again the next time it runs (the list is in `scripts\running.txt`).
-  The first time, Kerosene starts the scripts it ships with (`vehicle_theft`).
+  The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft`).
 - **Reload Running Scripts** stops each running script and loads it again from its file.
 - An error is written to `ViceHook.log` with a stack trace, shown in the corner, and shown as **Last Error** under the
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
@@ -21,7 +21,7 @@ there are no other players, and nothing here touches the network.
 - A script that runs 2 seconds without `util.yield()` is stopped, so a loop that forgets to yield can't freeze the game.
 - **Turn Everything Off** (Menu Settings) stops every script.
 
-Kerosene ships with `vehicle_theft.lua`, **Vehicle Theft**: NPC car thieves. Read it for a full working example.
+splitpath-kerosene ships with `vehicle_theft.lua`, **Vehicle Theft**: NPC car thieves. Read it for a full working example.
 
 How its break-in works, for scripts of your own:
 - `TASK_ENTER_VEHICLE(ped, vehicle, timeout, seat, speed, flags)`: `timeout` must be `-1` or above 0, because `0`
@@ -35,10 +35,10 @@ How its break-in works, for scripts of your own:
 
 ## How a script runs
 
-Every part of a script runs as a coroutine on Kerosene's UI fiber, once a frame. This includes the main body, each menu
+Every part of a script runs as a coroutine on splitpath-kerosene's UI fiber, once a frame. This includes the main body, each menu
 callback, each `util.create_thread` and each tick handler. `util.yield(ms)` gives the frame back, and the coroutine
 carries on after `ms` milliseconds (`0` or nothing means the next frame). Anything that waits for the game, such as
-spawning, runs on Kerosene's worker fiber; the coroutine waits for it and gets the result.
+spawning, runs on splitpath-kerosene's worker fiber; the coroutine waits for it and gets the result.
 
 ```lua
 util.require_natives()
@@ -61,7 +61,7 @@ end)
 
 ## Natives
 
-`util.require_natives()` loads `Kerosene\lua\natives.lua`: all 6,829 natives from the SDK's `natives.h`, by namespace
+`util.require_natives()` loads `splitpath-kerosene\lua\natives.lua`: all 6,829 natives from the SDK's `natives.h`, by namespace
 (`TASK.TASK_ENTER_VEHICLE(ped, car, -1, -1, 2.0, 9)`). How values cross over:
 
 | In `natives.h` | In Lua |
@@ -87,7 +87,7 @@ SDK updates, run `python tools/gen_lua_natives.py` to remake `natives.lua`.
 ### menu
 
 Every function that adds a row takes `parent, name, command_names, help` first. `command_names` is accepted for
-compatibility and ignored, because Kerosene has no command box. A row's function returns a reference to it.
+compatibility and ignored, because splitpath-kerosene has no command box. A row's function returns a reference to it.
 
 | Function | |
 |---|---|
@@ -120,7 +120,7 @@ compatibility and ignored, because Kerosene has no command box. A row's function
 | `util.toast(...)`, `util.log(...)` | A corner message; a line in `ViceHook.log`. `print` goes to the log too |
 | `util.joaat(text)` | The game's 32-bit name hash |
 | `util.model_key(name)` | The game's 64-bit model key, for spawning |
-| `util.models("peds" \| "vehicles")` | Kerosene's model lists: `{name, category, key, state}` each. `state` is 1 if the game takes the model, -1 if it doesn't, 0 if not checked yet |
+| `util.models("peds" \| "vehicles")` | splitpath-kerosene's model lists: `{name, category, key, state}` each. `state` is 1 if the game takes the model, -1 if it doesn't, 0 if not checked yet |
 | `util.is_ped_model(model)`, `util.is_vehicle_model(model)` | |
 | `util.arm_ped(ped, kit)` | Gives a weapon kit ("Random Gun", "Assault", "Pistols", "Shotguns"...) and waits until it's done |
 | `util.ground_z(pos)` | The ground's height there, or `nil` |
@@ -130,7 +130,7 @@ compatibility and ignored, because Kerosene has no command box. A row's function
 
 ### players and entities
 
-A model can be a name from `Kerosene\peds.txt` or `vehicles.txt` (`"sandking_4dr"`), `"0x..."`, or the 64-bit key.
+A model can be a name from `splitpath-kerosene\peds.txt` or `vehicles.txt` (`"sandking_4dr"`), `"0x..."`, or the 64-bit key.
 
 | Function | |
 |---|---|
@@ -163,12 +163,12 @@ address raises an error.
 ### Standard libraries
 
 `string`, `table`, `math`, `utf8`, `coroutine`, `io`, `os` (without `os.exit`) and `require`. `require` looks in
-`Kerosene\lua\` and `Kerosene\scripts\lib\`. Coroutines of your own work, but `util.yield` inside one yields to it, not
-to Kerosene.
+`splitpath-kerosene\lua\` and `splitpath-kerosene\scripts\lib\`. Coroutines of your own work, but `util.yield` inside one yields to it, not
+to splitpath-kerosene.
 
-## For Kerosene developers
+## For splitpath-kerosene developers
 
 - `src/lua_api.cpp` holds the whole layer: script states, the coroutine scheduler, native binding and the API.
 - Lua 5.4.7 is in `third_party/lua`, unchanged. `build.bat` compiles it as C++ (`/TP`), so a Lua error unwinds through
-  Kerosene's code like an exception.
+  splitpath-kerosene's code like an exception.
 - `tools/gen_lua_natives.py` makes `data/lua/natives.lua` from `sdk/vicehook/inc/natives.h`.

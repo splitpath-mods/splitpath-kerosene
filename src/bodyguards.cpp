@@ -155,7 +155,7 @@ void save() {
     util::Ini ini;
     ini.load(util::dataDir() + L"state.ini");
     ini.set("bodyguards", v);
-    ini.save(util::dataDir() + L"state.ini", "# Kerosene runtime state (used to recover after a hot reload)\n");
+    ini.save(util::dataDir() + L"state.ini", "# splitpath-kerosene runtime state (used to recover after a hot reload)\n");
 }
 
 bool isGuard(const Handle& e) {

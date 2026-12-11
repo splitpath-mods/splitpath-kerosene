@@ -1,5 +1,5 @@
 @echo off
-rem Kerosene - build Kerosene.asi with MSVC.
+rem splitpath-kerosene - build splitpath-kerosene.asi with MSVC.
 rem
 rem   Double-click this file. That's it.
 rem
@@ -53,7 +53,7 @@ if not exist "%VICEHOOK_SDK%\inc\natives.h" (
   echo Looked for:
   echo   %VICEHOOK_SDK%\inc\natives.h
   echo.
-  echo The SDK ships with Kerosene in sdk\vicehook. If you set VICEHOOK_SDK yourself, point it at
+  echo The SDK ships with splitpath-kerosene in sdk\vicehook. If you set VICEHOOK_SDK yourself, point it at
   echo the folder that contains inc\natives.h, then run this again.
   goto fail
 )
@@ -76,16 +76,16 @@ if errorlevel 1 (
 set "VHLIBDIR=%~dp0build"
 :have_lib
 
-rem ---- 3. Kerosene.asi -------------------------------------------------------------------------
-rem Lua (third_party\lua) is compiled as C++ (/TP), so a Lua error unwinds through Kerosene's code like an exception.
-echo Building Kerosene.asi...
-cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ /TP src\*.cpp third_party\lua\*.c /link /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib shell32.lib /OUT:build\Kerosene.asi
+rem ---- 3. splitpath-kerosene.asi -------------------------------------------------------------------------
+rem Lua (third_party\lua) is compiled as C++ (/TP), so a Lua error unwinds through splitpath-kerosene's code like an exception.
+echo Building splitpath-kerosene.asi...
+cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ /TP src\*.cpp third_party\lua\*.c /link /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib shell32.lib /OUT:build\splitpath-kerosene.asi
 if errorlevel 1 goto fail
 
 echo.
-echo Built build\Kerosene.asi
+echo Built build\splitpath-kerosene.asi
 echo.
-echo To play it: copy build\Kerosene.asi, and the contents of data\ as a folder named Kerosene,
+echo To play it: copy build\splitpath-kerosene.asi, and the contents of data\ as a folder named splitpath-kerosene,
 echo into your mods folder next to ViceHook.dll. release.bat makes the ready-to-install zip.
 goto done
 

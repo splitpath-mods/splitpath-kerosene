@@ -341,7 +341,7 @@ int u_requireNatives(lua_State* L) {
     Script* s = S(L);
     if (s->nativesLoaded) return 0;
     std::string code;
-    if (!readAll(util::dataDir() + L"lua\\natives.lua", &code)) return luaL_error(L, "Kerosene\\lua\\natives.lua is missing");
+    if (!readAll(util::dataDir() + L"lua\\natives.lua", &code)) return luaL_error(L, "splitpath-kerosene\\lua\\natives.lua is missing");
     if (luaL_loadbuffer(L, code.data(), code.size(), "@natives.lua") != LUA_OK) return lua_error(L);
     lua_pushcfunction(L, k_bindInto);
     lua_call(L, 1, 0);
@@ -1226,7 +1226,7 @@ lua_State* makeState(Script& s) {
 
 // ---- start and stop --------------------------------------------------------------------------------------------
 void saveRunning() {
-    std::string text = "# Kerosene: Lua scripts that were running, started again at load\r\n";
+    std::string text = "# splitpath-kerosene: Lua scripts that were running, started again at load\r\n";
     for (auto& s : g_scripts)
         if (s->running) text += s->name + "\r\n";
     util::writeFile(runningFile(), text);
@@ -1362,8 +1362,8 @@ void runScript(Script& s, double now) {
 
 void rebuildList(ui::Menu& m) {
     scan();
-    m.info("Scripts Folder", "Put .lua files in mods\\Kerosene\\scripts, then come back to this page. docs\\LUA.md has the API.",
-           [] { return std::string("Kerosene\\scripts"); });
+    m.info("Scripts Folder", "Put .lua files in mods\\splitpath-kerosene\\scripts, then come back to this page. docs\\LUA.md has the API.",
+           [] { return std::string("splitpath-kerosene\\scripts"); });
     bool any = false;
     for (auto& up : g_scripts) {
         Script* s = up.get();
@@ -1375,7 +1375,7 @@ void rebuildList(ui::Menu& m) {
             m.link("    " + (s->pages[0].title == s->name ? s->name + " Options" : s->pages[0].title), s->pages[0].ui, "The script's own page.");
         if (!s->lastError.empty()) m.info("    Last Error", s->lastError, [s] { return s->lastError; });
     }
-    if (!any) m.info("No scripts yet", "Put .lua files in mods\\Kerosene\\scripts.");
+    if (!any) m.info("No scripts yet", "Put .lua files in mods\\splitpath-kerosene\\scripts.");
     m.action("Reload Running Scripts", "Stops each running script and starts it again from its file: for after you edit one.", [] {
         int n = 0;
         for (auto& s : g_scripts)
@@ -1389,7 +1389,7 @@ void rebuildList(ui::Menu& m) {
         for (auto& s : g_scripts)
             if (s->running) g_asks.push_back({s.get(), Ask::Stop});
     });
-    m.action("Open Scripts Folder", "Opens mods\\Kerosene\\scripts in Explorer.", [] {
+    m.action("Open Scripts Folder", "Opens mods\\splitpath-kerosene\\scripts in Explorer.", [] {
 #ifdef _WIN32
         ShellExecuteW(nullptr, L"open", scriptsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 #endif

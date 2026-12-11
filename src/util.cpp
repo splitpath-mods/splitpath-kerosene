@@ -211,7 +211,7 @@ std::wstring moduleDir() {
 std::wstring dataDir() {
     static std::wstring dir;
     if (dir.empty()) {
-        dir = moduleDir() + L"Kerosene\\";
+        dir = moduleDir() + L"splitpath-kerosene\\";
         // Before the Kerosene rename the folder was ViceVI: move it so settings, bookmarks and outfits carry over.
         const std::wstring old = moduleDir() + L"ViceVI";
         if (GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES)
@@ -413,7 +413,7 @@ bool util::padState(Pad* out) {
     }
     if (hid.buttons && !saidHid) {
         saidHid = true;
-        log("pads: menu buttons come from Kerosene's own HID reader (%s pad)", hidFamily == 2 ? "Switch Pro" : "PlayStation");
+        log("pads: menu buttons come from splitpath-kerosene's own HID reader (%s pad)", hidFamily == 2 ? "Switch Pro" : "PlayStation");
     }
     if (any) pads::padSeen();
     return any;

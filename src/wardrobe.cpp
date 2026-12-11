@@ -265,7 +265,7 @@ void saveOutfits(const util::Ini& ini) {
             k.find(' ') == std::string::npos && !kv.second.empty())
             clean.set(k, kv.second);
     }
-    clean.save(outfitsPath(), "# Kerosene saved outfits: jason_N / lucia_N: the item ids each story character wears (Wardrobe > Outfits);\n"
+    clean.save(outfitsPath(), "# splitpath-kerosene saved outfits: jason_N / lucia_N: the item ids each story character wears (Wardrobe > Outfits);\n"
                               "# slot.N = model|outfit: an outfit of any ped, with its model (0.10.0; see docs/DEVELOPING.md)\n");
 }
 void clearStoryOutfit();
@@ -1219,7 +1219,7 @@ void stripPed(const Ped p, const std::string who) {
 void restorePed(const Ped p, const std::string who) {
     if (!alive(p)) return util::notify(i18n::tr("%s is gone").c_str(), who.c_str());
     PedState& st = stateOf(p);
-    if (!st.snapped) return util::notify(i18n::tr("%s is in its own clothes: Kerosene hasn't changed them").c_str(), who.c_str());
+    if (!st.snapped) return util::notify(i18n::tr("%s is in its own clothes: splitpath-kerosene hasn't changed them").c_str(), who.c_str());
     const std::vector<Saved> original = st.original;
     const uint64_t model = st.model;
     int originalLook = st.originalLook >= 0 ? st.originalLook : knownLook(model, originalItems(st));
@@ -1791,7 +1791,7 @@ void liveRows(ui::Menu& m) {
                      jobs::post(i18n::tr("Taking clothes off").c_str(), [p, who] { stripPed(p, who); });
                  }).exp();
     }
-    m.action(i18n::tr("Put Clothes Back"), i18n::tr("Back in the clothes this ped wore before Kerosene's first change: what wasn't there comes off, what "
+    m.action(i18n::tr("Put Clothes Back"), i18n::tr("Back in the clothes this ped wore before splitpath-kerosene's first change: what wasn't there comes off, what "
              "was there goes on again, the game's own pieces included."),
              [] {
                  Ped q;
@@ -1948,7 +1948,7 @@ void buildLiveMenus() {
         util::Ini ini;
         ini.load(outfitsPath());
         if (migrateOutfits(ini)) saveOutfits(ini);
-        m.action(i18n::tr("Original Look"), i18n::tr("Put Clothes Back: what this ped wore before Kerosene's first change."), [] {
+        m.action(i18n::tr("Original Look"), i18n::tr("Put Clothes Back: what this ped wore before splitpath-kerosene's first change."), [] {
             Ped q;
             std::string who;
             if (liveReady(&q, &who)) jobs::post(i18n::tr("Putting clothes back").c_str(), [q, who] { restorePed(q, who); });
@@ -2166,7 +2166,7 @@ int buildMenu() {
                 const std::string l = label(c);
                 if (!f.empty() && util::lower(l).find(f) == std::string::npos) continue;
                 const uint32_t idv = c.id;
-                m.action(l, util::fmt(i18n::tr("Put on by Kerosene, not in the wardrobe (the game wouldn't add it). Select to take it off. Item 0x%08X.").c_str(), idv),
+                m.action(l, util::fmt(i18n::tr("Put on by splitpath-kerosene, not in the wardrobe (the game wouldn't add it). Select to take it off. Item 0x%08X.").c_str(), idv),
                          [idv, liveCat, l] { storyLiveOff(idv, liveCat, l); })
                     .val([] { return i18n::tr("Wearing"); });
                 continue;
@@ -2194,7 +2194,7 @@ int buildMenu() {
             const CatItem* c = catalog(item);
             const std::string l = c ? label(*c) : util::fmt("Item %08X", item);
             const uint32_t it = item, ct = cat;
-            m.action(l, util::fmt(i18n::tr("Put on by Kerosene, not in the wardrobe (the game wouldn't add it). Select to take it off. Item 0x%08X.").c_str(), item),
+            m.action(l, util::fmt(i18n::tr("Put on by splitpath-kerosene, not in the wardrobe (the game wouldn't add it). Select to take it off. Item 0x%08X.").c_str(), item),
                      [it, ct, l] { storyLiveOff(it, ct, l); })
                 .val([] { return i18n::tr("Put On"); });
         }
@@ -2429,7 +2429,7 @@ void writeLookFile(uint64_t model) {
         for (uint32_t it : items) v += (v.empty() ? "" : ",") + util::fmt("%08X", it);
         ini.set(util::fmt("%016llX.%d", (unsigned long long)model, look), v);
     }
-    ini.save(lookItemsPath(), "# Kerosene: the pieces of each look of a model (Peds > Saved NPCs learns them once): <model key>.<look> = items\n");
+    ini.save(lookItemsPath(), "# splitpath-kerosene: the pieces of each look of a model (Peds > Saved NPCs learns them once): <model key>.<look> = items\n");
 }
 // The look of `model` whose pieces hold all of `loose`; else the one sharing the most of them (*exact false), at least
 // half. -1: none.
@@ -2565,7 +2565,7 @@ bool saveNpc(const Ped& p, int slot, std::string* what) {
     util::Ini ini;
     ini.load(savedNpcsPath());
     ini.set(util::fmt("npc.%d", slot), modelId(p) + "|" + encode(o));
-    if (!ini.save(savedNpcsPath(), "# Kerosene saved NPCs (Peds > Saved NPCs): npc.N = model|outfit, the outfit written as in outfits.ini\n")) {
+    if (!ini.save(savedNpcsPath(), "# splitpath-kerosene saved NPCs (Peds > Saved NPCs): npc.N = model|outfit, the outfit written as in outfits.ini\n")) {
         *what = i18n::tr("Couldn't write saved_npcs.ini");
         return false;
     }
@@ -2583,7 +2583,7 @@ bool clearSavedNpc(int slot) {
     util::Ini ini;
     ini.load(savedNpcsPath());
     ini.set(util::fmt("npc.%d", slot), "");
-    return ini.save(savedNpcsPath(), "# Kerosene saved NPCs (Peds > Saved NPCs): npc.N = model|outfit, the outfit written as in outfits.ini\n");
+    return ini.save(savedNpcsPath(), "# splitpath-kerosene saved NPCs (Peds > Saved NPCs): npc.N = model|outfit, the outfit written as in outfits.ini\n");
 }
 std::string savedNpcLabel(int slot) {
     const SavedNpc s = readSavedNpc(slot);

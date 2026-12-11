@@ -1,12 +1,12 @@
 <#
-  Kerosene: publish one release on GitHub (the main copy) and on our Forgejo mirror (git.kerosene.gg), with the same
+  splitpath-kerosene: publish one release on GitHub (the main copy) and, unless -SkipMirror, on a Forgejo mirror (upstream Kerosene's is git.kerosene.gg; the fork has none, so the fork uses -SkipMirror), with the same
   notes and the same files. The release scripts (release_<version>.cmd) call it after the tag is pushed to GitHub;
   you can also run it by hand. Safe to run again: it makes what's missing and leaves what's already there, so if one
   side failed, run it again with the same values to finish.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish_release.ps1 `
-      -Tag v0.10.2-alpha -Title "Kerosene 0.10.2-alpha" -NotesFile dist\RELEASE-0.10.2.md `
-      -Assets "dist\Kerosene-0.10.2-alpha-victory-darner.zip;dist\Kerosene-0.10.2-alpha-larp.zip;dist\Kerosene-0.10.2-alpha-SHA256SUMS.txt"
+      -Tag v0.10.2-alpha -Title "splitpath-kerosene 0.10.2-alpha" -NotesFile dist\RELEASE-0.10.2.md `
+      -Assets "dist\splitpath-kerosene-0.10.2-alpha-victory-darner.zip;dist\splitpath-kerosene-0.10.2-alpha-larp.zip;dist\splitpath-kerosene-0.10.2-alpha-SHA256SUMS.txt"
 
   The SHA-256 list (release.bat makes it) must be attached too: update.bat only installs a release it can check.
 
@@ -14,7 +14,7 @@
   Forgejo: the repo there is a pull mirror of GitHub, so this first asks it to sync now (it would otherwise wait for
   its next scheduled sync) and waits until the tag is there, then makes the release and uploads the files. Needs an
   access token with the write:repository scope (Forgejo > Settings > Applications), read from FORGEJO_TOKEN or from
-  %APPDATA%\Kerosene\forgejo-token.dat, which this asks for once and keeps encrypted for your Windows account only
+  %APPDATA%\splitpath-kerosene\forgejo-token.dat, which this asks for once and keeps encrypted for your Windows account only
   (DPAPI). Delete that file to enter a new token.
 
   Exit codes: 0 both done; 1 the GitHub release failed (nothing was done on Forgejo); 3 GitHub is done but the
@@ -25,7 +25,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Title,
   [Parameter(Mandatory = $true)][string]$NotesFile,
   [Parameter(Mandatory = $true)][string]$Assets,          # paths separated by ;
-  [string]$Repo = 'ACDevkit/Kerosene',                    # on GitHub
+  [string]$Repo = 'splitpath-mods/splitpath-kerosene',     # on GitHub
   [string]$Forge = 'https://git.kerosene.gg',
   [string]$ForgeRepo = 'ACDevKit/Kerosene',
   [int]$SyncWaitMinutes = 5,
@@ -90,7 +90,7 @@ function Publish-GitHub {
 # ---- The Forgejo token ---------------------------------------------------------------------------------------
 function Get-ForgejoToken {
   if ($env:FORGEJO_TOKEN) { return $env:FORGEJO_TOKEN }
-  $dir = Join-Path $env:APPDATA 'Kerosene'
+  $dir = Join-Path $env:APPDATA 'splitpath-kerosene'
   $file = Join-Path $dir 'forgejo-token.dat'
   if (Test-Path -LiteralPath $file) {
     $enc = [IO.File]::ReadAllBytes($file)
@@ -134,7 +134,7 @@ function Publish-Forgejo {
   $http.DefaultRequestHeaders.TryAddWithoutValidation('Authorization', "token $token") | Out-Null
 
   $r = Call GET $api
-  if ($r.Code -eq 401 -or $r.Code -eq 403) { Fail '  The token was refused. Delete %APPDATA%\Kerosene\forgejo-token.dat and run this again to enter a new one.'; return $false }
+  if ($r.Code -eq 401 -or $r.Code -eq 403) { Fail '  The token was refused. Delete %APPDATA%\splitpath-kerosene\forgejo-token.dat and run this again to enter a new one.'; return $false }
   if ($r.Code -ne 200) { Fail "  Can't reach $Forge/$ForgeRepo (HTTP $($r.Code))."; return $false }
 
   # The tag reaches the mirror on its next sync: ask for one now, then wait for it.

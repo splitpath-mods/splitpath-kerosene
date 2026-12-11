@@ -188,13 +188,13 @@ void scan() {
         if (inMods && k == 0) addons::found(m, path);
         if (k == 1) {
             scriptUnregister(m);
-            util::log("instance: %s at %p is another copy of Kerosene (older, or built from it): its scripts are stopped, "
+            util::log("instance: %s at %p is another copy of splitpath-kerosene (older, or built from it): its scripts are stopped, "
                       "so nothing runs twice. Keep one of the two in the mods folder.",
                       fileName(path).c_str(), me.modBaseAddr);
-            util::notify("%s is another copy of Kerosene: stopped it so nothing runs twice. Remove one of them from the mods folder.",
+            util::notify("%s is another copy of splitpath-kerosene: stopped it so nothing runs twice. Remove one of them from the mods folder.",
                          fileName(path).c_str());
         } else if (k == 2) {
-            util::log("instance: %s at %p is another copy of Kerosene (it waits, so it does nothing)", fileName(path).c_str(), me.modBaseAddr);
+            util::log("instance: %s at %p is another copy of splitpath-kerosene (it waits, so it does nothing)", fileName(path).c_str(), me.modBaseAddr);
         }
     }
     CloseHandle(snap);
@@ -228,12 +228,12 @@ bool waitForTurn() {
             const int64_t beat = g_shared->beat;
             if (beat != g_lastBeat) { g_lastBeat = beat; g_still = 0; }
             else if (++g_still >= kOwnerLostFrames && claim(cur)) {
-                util::log("instance: the Kerosene that ran this game stopped; this copy (%s) takes over", fileName(g_selfPath).c_str());
+                util::log("instance: the splitpath-kerosene that ran this game stopped; this copy (%s) takes over", fileName(g_selfPath).c_str());
                 break;
             }
             if (!told) {
                 told = true;
-                util::log("instance: another Kerosene (%s) already runs this game; this copy (%s) waits and does nothing",
+                util::log("instance: another splitpath-kerosene (%s) already runs this game; this copy (%s) waits and does nothing",
                           fileName(g_shared->ownerPath).c_str(), fileName(g_selfPath).c_str());
             }
         }

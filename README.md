@@ -1,18 +1,18 @@
-# Kerosene v0.10.2-alpha (splitpath-mods fork)
+# splitpath-kerosene v0.10.2-alpha (splitpath-mods fork)
 
-> **This is the [splitpath-mods](https://github.com/splitpath-mods) fork of [Kerosene](https://github.com/ACDevkit/Kerosene).**
+> **splitpath-kerosene is the [splitpath-mods](https://github.com/splitpath-mods) fork of [Kerosene](https://github.com/ACDevkit/Kerosene).**
 > Kerosene is made by **ACDevkit and the Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it
-> goes to them. This fork adds [a few features](#what-this-fork-adds) on top of upstream's `main`. Apart from that section,
-> the fork notes in Building and Credits, and the fork paragraph in Licence, this README is upstream's.
-> This is **not an official Kerosene release**: please report problems with the fork's features
-> [here](https://github.com/splitpath-mods/Kerosene/issues), not to upstream.
+> goes to them. This fork renames the mod to splitpath-kerosene and adds [a few features](#what-this-fork-adds) on top of
+> upstream's `main`. The rest of this README is upstream's, with the mod's name and file names changed to the fork's; the
+> credits are upstream's, word for word. This is **not an official Kerosene release**: please report problems with the
+> fork [here](https://github.com/splitpath-mods/splitpath-kerosene/issues), not to upstream.
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/eb4a60bf-39e7-4843-a749-6da4acd803c0" alt="Kerosene.gg" width="55%">
+  <img src="art/splitpath-kerosene-banner.png" alt="splitpath-kerosene" width="70%">
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/161b9acf-558c-43f5-8660-17a0b750fb2b" alt="Kerosene menu: main menu, Player, Vehicle Mods, Vehicle Spawner and Menu Settings" width="100%">
+  <img src="https://github.com/user-attachments/assets/161b9acf-558c-43f5-8660-17a0b750fb2b" alt="splitpath-kerosene menu: main menu, Player, Vehicle Mods, Vehicle Spawner and Menu Settings" width="100%">
 </p>
 
 <p align="center">
@@ -23,14 +23,16 @@ A story-mode menu for **GTA VI** (Xbox Series build **1.0.2.1**) running under *
 **darner**, **larp** (listed as CNF, including forks of it such as GIMZZY's build, **larp-amd**, **Nerr**, **MiniXS**, LarpCity and **bandaid**),
 **Ocean Drive** or **Vodka**, built on the **ViceHook** SDK. Offline only.
 
-**[Download the latest release](https://kerosene.gg/download/)** · [kerosene.gg](https://kerosene.gg) · **Source:** [GitHub](https://github.com/ACDevkit/Kerosene) (mirror: [git.kerosene.gg/ACDevKit/Kerosene](https://git.kerosene.gg/ACDevKit/Kerosene))
+**[Download the latest splitpath-kerosene release](https://github.com/splitpath-mods/splitpath-kerosene/releases)** · **Source:** [github.com/splitpath-mods/splitpath-kerosene](https://github.com/splitpath-mods/splitpath-kerosene)
 
-**Community:** [Discord](https://discord.gg/sDN7XhsYy7) · [Fluxer](https://fluxer.gg/FzUNNmdM) · [YouTube](https://www.youtube.com/@GetKerosene) · [X](https://x.com/KEROSENEGG)
+**Original Kerosene** by ACDevkit and the Kerosene contributors: [kerosene.gg](https://kerosene.gg) · [GitHub](https://github.com/ACDevkit/Kerosene) (mirror: [git.kerosene.gg/ACDevKit/Kerosene](https://git.kerosene.gg/ACDevKit/Kerosene))
+
+**Kerosene community (upstream):** [Discord](https://discord.gg/sDN7XhsYy7) · [Fluxer](https://fluxer.gg/FzUNNmdM) · [YouTube](https://www.youtube.com/@GetKerosene) · [X](https://x.com/KEROSENEGG)
 
 | Your build | You download |
 |---|---|
-| **VIctory**, **foxhound**, **Ocean Drive**, **darner** | [`Kerosene-<version>-victory-darner.zip`](https://kerosene.gg/download/victory-darner) |
-| **larp** (CNF) and its forks: GIMZZY's build, **larp-amd**, **Nerr**, **MiniXS**, LarpCity, **bandaid**; also **Vodka** | `Kerosene-<version>-larp.zip` from [kerosene.gg/download](https://kerosene.gg/download/) |
+| **VIctory**, **foxhound**, **Ocean Drive**, **darner** | [`splitpath-kerosene-<version>-victory-darner.zip`](https://github.com/splitpath-mods/splitpath-kerosene/releases) |
+| **larp** (CNF) and its forks: GIMZZY's build, **larp-amd**, **Nerr**, **MiniXS**, LarpCity, **bandaid**; also **Vodka** | `splitpath-kerosene-<version>-larp.zip` from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases) |
 
 Not sure? Download either one and run `install.bat`: it finds your game and tells you if it's the wrong zip.
 
@@ -45,8 +47,8 @@ update.bat, Vehicle Mods, MiniXS and bandaid.**
 - **darner v2026.12.08.01+** loads mods only with `DARNER_MODS=1`: `install.bat` adds it
   ([#60](https://github.com/ACDevkit/Kerosene/issues/60)).
 - **Installer:** double-click it and pick [1] Find my game for me or [2] I'll paste the folder.
-- **Updater:** from now on, `update.bat` (in the zip and in every install's `Kerosene` folder) updates every copy of
-  Kerosene on your PC to the newest release, checked against its SHA-256 list (see [Install](#install)).
+- **Updater:** from now on, `update.bat` (in the zip and in every install's `splitpath-kerosene` folder) updates every copy of
+  splitpath-kerosene on your PC to the newest release, checked against its SHA-256 list (see [Install](#install)).
 - **New layers:** **MiniXS** and **bandaid** (larp forks, menu on **F4**; see [Install](#install)).
 - **Vehicle Mods** (Vehicle Options > Vehicle Mods): custom paint in any colour, live, from the game's own paints, and
   nitrous with Unlimited Nitrous (EXP) ([PR #23](https://github.com/ACDevkit/Kerosene/pull/23) by [Marek-Codex](https://github.com/Marek-Codex)).
@@ -66,8 +68,8 @@ with a wanted lock, **Lock Cash / BuckMe** and a working **Reveal Map** come fro
 woxa99's pull requests. Also fixed: a freeze, then a crash, under Nerr when a
 Bluetooth controller disconnected.
 
-**New in 0.10.0: Addons.** Other plugins can now add their own pages to Kerosene's menu. Drop an addon's `.asi` next
-to `Kerosene.asi` and its pages show under **Addons** on the main menu; making your own takes one C header and two
+**New in 0.10.0: Addons.** Other plugins can now add their own pages to splitpath-kerosene's menu. Drop an addon's `.asi` next
+to `splitpath-kerosene.asi` and its pages show under **Addons** on the main menu; making your own takes one C header and two
 functions (see [Addons](#addons), [docs/ADDONS.md](docs/ADDONS.md) and [kerosene.gg/addons](https://kerosene.gg/addons/)).
 The addon API is by [NaVAWU](https://github.com/NaVAWU).
 
@@ -80,9 +82,9 @@ again. Everything is in the [changelog](CHANGELOG.md).
 
 ## What this fork adds
 
-Everything here is story mode only, like Kerosene. For details, menu paths and credits, see [FORK.md](FORK.md).
+Everything here is story mode only, like splitpath-kerosene. For details, menu paths and credits, see [FORK.md](FORK.md).
 
-- **Lua Scripts** (main menu): runs your own `.lua` files from `mods\Kerosene\scripts\`. Lua 5.4.7 is built in,
+- **Lua Scripts** (main menu): runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. Lua 5.4.7 is built in,
   with a Stand-style API for menus, natives, entities and coroutines. Docs: [docs/LUA.md](docs/LUA.md).
 - **Vehicle Theft** (example script): NPCs spawn nearby and steal the nearest vehicle. They find it locked, smash a
   window, set off the alarm, hotwire it and drive off.
@@ -93,9 +95,9 @@ Everything here is story mode only, like Kerosene. For details, menu paths and c
 - **Police Traffic** (World): more patrol cars in ordinary traffic.
 - **Increased Mass** and **Mass Strength** (Vehicle Options): a ramming mode in the style of Menyoo's.
 
-**Getting it:** the download links above are upstream's official releases, and they **don't** include these features.
-To get the fork, build it from this repository (see [Building from source](#building-from-source)). Then put
-`build\Kerosene.asi` in your mods folder and copy the `data` folder's contents into `mods\Kerosene\`, the same way
+**Getting it:** download splitpath-kerosene from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases). Upstream's official Kerosene
+releases on kerosene.gg **don't** include these features. Or build it from this repository (see [Building from source](#building-from-source)): put
+`build\splitpath-kerosene.asi` in your mods folder and copy the `data` folder's contents into `mods\splitpath-kerosene\`, the same way
 the release zips are laid out. `release.bat` builds both zips with the fork's files included.
 
 ## Install
@@ -104,31 +106,31 @@ the release zips are laid out. `release.bat` builds both zips with the fork's fi
 **`install.bat`**. It asks first: **[1] Find my game for me** (recommended: it finds your emulator's folder, VIctory,
 foxhound, Ocean Drive, darner, larp and its forks, Nerr and MiniXS included, or Vodka, and asks before installing) or
 **[2] I'll paste the folder** (paste or drag in the folder you start the game from, the one with its `.exe`, and it
-works out where that emulator loads mods from). It copies Kerosene in, moves any second copy of Kerosene or ViceHook out so nothing runs twice, and saves whatever it
-replaces in a `Kerosene-backup` folder. It's a plain batch file (open it in Notepad to read it):
+works out where that emulator loads mods from). It copies splitpath-kerosene in, moves any second copy of splitpath-kerosene or ViceHook out so nothing runs twice, and saves whatever it
+replaces in a `splitpath-kerosene-backup` folder. It's a plain batch file (open it in Notepad to read it):
 no admin rights, no internet. Or install by hand (below).
 
-**Updating (0.10.2 and newer):** double-click **`update.bat`**, in the zip and in the `Kerosene` folder of every install
-(close the game first). It finds every copy of Kerosene on your PC (where `install.bat` puts it, and every folder
+**Updating (0.10.2 and newer):** double-click **`update.bat`**, in the zip and in the `splitpath-kerosene` folder of every install
+(close the game first). It finds every copy of splitpath-kerosene on your PC (where `install.bat` puts it, and every folder
 `install.bat` installed into), shows each one's version and asks before changing anything. Older copies get the newest
-release from [GitHub](https://github.com/ACDevkit/Kerosene/releases) (git.kerosene.gg, its mirror, if GitHub is down): only
+release from [the fork's GitHub releases](https://github.com/splitpath-mods/splitpath-kerosene/releases): only
 the zip they need is downloaded, checked against the release's SHA-256 list, and that release's own `install.bat` puts
-it in, so your settings, bookmarks and outfits stay and the old files go to `Kerosene-backup`. It never installs
+it in, so your settings, bookmarks and outfits stay and the old files go to `splitpath-kerosene-backup`. It never installs
 anywhere new unless you paste a folder (`update.bat "<folder>"`), never downgrades, and `update.bat /check` only shows
 what it would do. It only downloads: nothing about you or your PC is sent. Coming from 0.10.1 or older, install 0.10.2
 once with `install.bat`; `update.bat` does it from then on. Running `install.bat` from a new zip still works too.
 
 Installing by hand:
 
-1. Download `Kerosene-<version>-victory-darner.zip` from [kerosene.gg/download/victory-darner](https://kerosene.gg/download/victory-darner)
-   (under larp / CNF, GIMZZY's build, larp-amd, Nerr, MiniXS or Vodka: `Kerosene-<version>-larp.zip`, see below).
+1. Download `splitpath-kerosene-<version>-victory-darner.zip` from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases)
+   (under larp / CNF, GIMZZY's build, larp-amd, Nerr, MiniXS or Vodka: `splitpath-kerosene-<version>-larp.zip`, see below).
 2. Open your emulator's mods folder (paste the path into Explorer's address bar):
    - VIctory, foxhound or Ocean Drive: `%LOCALAPPDATA%\victory\mods` (Ocean Drive loads mods from there, not from its own folder)
    - darner: `%LOCALAPPDATA%\darner\mods`
 3. Copy everything in the zip's `mods` folder into it, replacing files:
-   - `ViceHook.dll`: ViceHook (the `larp-support` build, reports 0.3.2), the script hook Kerosene runs on
-   - `Kerosene.asi`
-   - the folder `Kerosene` (`banner.png`, the `.txt` lists, `pricedown\`, `themes\` and `locales\`)
+   - `ViceHook.dll`: ViceHook (the `larp-support` build, reports 0.3.2), the script hook splitpath-kerosene runs on
+   - `splitpath-kerosene.asi`
+   - the folder `splitpath-kerosene` (`banner.png`, the `.txt` lists, `pricedown\`, `themes\` and `locales\`)
 
    **darner v2026.12.08.01 and newer** load the mods folder only with `DARNER_MODS=1`: with darner closed, add that
    line to `%LOCALAPPDATA%\darner\darner-settings.txt` (`install.bat` does it for you, keeping your other settings).
@@ -137,18 +139,18 @@ Installing by hand:
    `DARNER_HOME` set, the mods folder and `darner-settings.txt` are in that folder. Starting darner with its scripts
    (`Play-Darner.cmd`)? `install.bat "<that folder>"` adds the line to that folder's `darner-settings.txt` as well. If a darner update resets its settings, add it again
    ([#60](https://github.com/ACDevkit/Kerosene/issues/60)).
-4. Start the game. A notification says "Kerosene ... ready" and names the menu key: **F7** under VIctory,
+4. Start the game. A notification says "splitpath-kerosene ... ready" and names the menu key: **F7** under VIctory,
    **F6** under darner (darner uses F7 itself), **F4** under larp, GIMZZY's build, larp-amd, LarpCity, MiniXS and bandaid
    (larp uses F5 to F10 itself), **F5** under Nerr (it uses F1 to F4), **F4** under Vodka (it uses F5 to F10). Change keys in Menu Settings > Hotkeys. Themes: Menu Settings > Accent Color (see `themes\README.txt`).
 
-**larp (CNF)** has no mods folder of its own, so it has its own download, `Kerosene-<version>-larp.zip`, laid out
+**larp (CNF)** has no mods folder of its own, so it has its own download, `splitpath-kerosene-<version>-larp.zip`, laid out
 like larp's folder. The same zip works on **GIMZZY's larp build**, on **larp-amd** (iceboerg00's AMD fork of larp) and on
 **larp 1.2.4** (gamingwithhomie's release), tested in game (GIMZZY's: menu, controller and keyboard; larp-amd on an
 NVIDIA PC; larp 1.2.4: windowed and Alt+Enter full screen, keyboard and controller):
 
 1. Copy the zip's `bin` and `mods` folders into larp's folder (the one with `series-x.cmd`, or `play.cmd` in GIMZZY's
    build; larp-amd uses `series-x.cmd`), so you get
-   `larp\bin\xinput1_4.dll` (a small loader) and `larp\mods\ViceHook.dll`, `Kerosene.asi` and `Kerosene\`.
+   `larp\bin\xinput1_4.dll` (a small loader) and `larp\mods\ViceHook.dll`, `splitpath-kerosene.asi` and `splitpath-kerosene\`.
    If larp's `bin` folder has no `SDL3.dll`, also copy the zip's `sdl3\SDL3.dll` into it, so larp reads PlayStation and
    Switch pads (never over a `SDL3.dll` that's already there; `install.bat` does this for you).
 2. Start the game as usual (`series-x.cmd`, or `play.cmd` in GIMZZY's build) and press **F4** (F5 is larp's own
@@ -160,11 +162,11 @@ scripts (its `play.cmd` then stops with "not an option: recording_threads").
 **Nerr** keeps larp's layout one folder down, in `Nerr-Windows-x64\runtime`, and the larp zip works there: `install.bat`
 finds Nerr by itself (or drag the `Nerr-Windows-x64` folder onto it). By hand, copy the zip's `bin` and `mods` folders
 into `Nerr-Windows-x64\runtime` (not into `Nerr-Windows-x64` itself) and leave Nerr's `runtime\mods\Menyoo` alone.
-Start the game from Nerr Launcher and press **F5**. Nerr uses F1 to F4, F7 (Menyoo) and F9 itself, so Kerosene's keys
-there are its own: menu F5, clean recording F8, Ghost Observer Home. Leave Nerr's own "Load local DLL and ASI mods" off: Kerosene
+Start the game from Nerr Launcher and press **F5**. Nerr uses F1 to F4, F7 (Menyoo) and F9 itself, so splitpath-kerosene's keys
+there are its own: menu F5, clean recording F8, Ghost Observer Home. Leave Nerr's own "Load local DLL and ASI mods" off: splitpath-kerosene
 starts through its own loader. Tested in game on Nerr 4.0 r5: menu, noclip, wardrobe, model change, vehicle spawning.
 
-Keep **one** copy of Kerosene in the mods folder. Two copies (an older `.asi`, a renamed or repackaged one, or
+Keep **one** copy of splitpath-kerosene in the mods folder. Two copies (an older `.asi`, a renamed or repackaged one, or
 ViceHook loaded twice) made every action happen twice before 0.9.1: two cars per spawn, every message twice. From
 0.9.1 only one copy runs; an older copy is stopped and a notification names its file, so you can delete it
 (*Menu Settings > Diagnostics > One Copy Check* shows the state).
@@ -176,28 +178,28 @@ launcher's settings, a running Vodka, or by looking around your Desktop, Downloa
 loader there. By hand:
 
 1. Close the game and copy the zip's `bin\xinput1_4.dll` (the file, not the `bin` folder) and its `mods` folder beside
-   `vodka.exe`, so you get `vodka\xinput1_4.dll` and `vodka\mods\ViceHook.dll`, `Kerosene.asi` and `Kerosene\`. Vodka
+   `vodka.exe`, so you get `vodka\xinput1_4.dll` and `vodka\mods\ViceHook.dll`, `splitpath-kerosene.asi` and `splitpath-kerosene\`. Vodka
    ships neither, and its updater leaves both alone. Keep a copy of any other mod's `xinput1_4.dll` first.
 2. Press Play in the Vodka launcher, then **F4** (Vodka uses F5 to F10 itself: on foot, cursor, first person,
    camera, HUD, menu).
 
-To remove Kerosene from Vodka, delete `xinput1_4.dll` and the `mods` folder beside `vodka.exe`.
+To remove splitpath-kerosene from Vodka, delete `xinput1_4.dll` and the `mods` folder beside `vodka.exe`.
 
 **MiniXS** (`MiniXS.exe`, a fork of larp, usually in the game's own folder) loads its mods by itself from
 `%LOCALAPPDATA%\larp\mods`, so it needs no loader: only the zip's `mods` folder contents go there (`ViceHook.dll`,
-`Kerosene.asi` and `Kerosene\`). `install.bat` finds it once that folder exists, or run `install.bat minixs` (either
+`splitpath-kerosene.asi` and `splitpath-kerosene\`). `install.bat` finds it once that folder exists, or run `install.bat minixs` (either
 zip). The menu is on **F4** there (clean recording F2, Ghost Observer Home, First Person End): MiniXS keeps F1 and F10 (its
 menu), F3 (its panel), F5 (force on-foot), F6 (mouse), F7 (first person), F8 (camera auto-center) and F12 (screenshot).
 
 **bandaid** (dasidk/bandaid, a fork of larp you build from source) runs `target\release\bandaid.exe` from its own folder.
 Like Vodka it has no `bin` folder, so the larp zip's loader goes beside `bandaid.exe` (`target\release\xinput1_4.dll`) and
-`mods\` next to it (`target\release\mods`). `install.bat` finds it, or run `install.bat "<bandaid's folder>"`. Kerosene
-runs as larp there (menu on **F4**; bandaid keeps larp's F5 to F10). A `cargo clean` deletes `target\` and Kerosene with
+`mods\` next to it (`target\release\mods`). `install.bat` finds it, or run `install.bat "<bandaid's folder>"`. splitpath-kerosene
+runs as larp there (menu on **F4**; bandaid keeps larp's F5 to F10). A `cargo clean` deletes `target\` and splitpath-kerosene with
 it: run `install.bat` again after one. larp built from source (`target\release\larp.exe`) is installed the same way.
 
-`INSTALL.txt` in each zip has the same steps (and `install.bat` does them for you), plus updating, uninstalling and what to check if the menu doesn't open. To remove Kerosene from larp, delete `bin\xinput1_4.dll` and the `mods` folder (under Nerr: `runtime\bin\xinput1_4.dll`, and Kerosene's files in `runtime\mods`, not `Menyoo`).
+`INSTALL.txt` in each zip has the same steps (and `install.bat` does them for you), plus updating, uninstalling and what to check if the menu doesn't open. To remove splitpath-kerosene from larp, delete `bin\xinput1_4.dll` and the `mods` folder (under Nerr: `runtime\bin\xinput1_4.dll`, and splitpath-kerosene's files in `runtime\mods`, not `Menyoo`).
 
-**Linux:** Kerosene is Windows-only, but a Linux user has run it on **larp** under Wine/Proton. larp's folder sits inside its Wine prefix, so install the larp zip there as usual: `~/.local/share/larp/pfx/drive_c/users/steamuser/AppData/Local/larp` (copy the zip's `bin` and `mods` folders into it). The other launchers are untested on Linux; the same idea should apply, with their `mods` folder inside the launcher's Wine prefix (`%LOCALAPPDATA%\victory\mods` becomes `.../drive_c/users/steamuser/AppData/Local/victory/mods`), but nobody has confirmed it.
+**Linux:** splitpath-kerosene is Windows-only, but a Linux user has run it on **larp** under Wine/Proton. larp's folder sits inside its Wine prefix, so install the larp zip there as usual: `~/.local/share/larp/pfx/drive_c/users/steamuser/AppData/Local/larp` (copy the zip's `bin` and `mods` folders into it). The other launchers are untested on Linux; the same idea should apply, with their `mods` folder inside the launcher's Wine prefix (`%LOCALAPPDATA%\victory\mods` becomes `.../drive_c/users/steamuser/AppData/Local/victory/mods`), but nobody has confirmed it.
 
 ## Features
 
@@ -230,7 +232,7 @@ it: run `install.bat` again after one. larp built from source (`target\release\l
 - **World:** Clear Area, Reveal Map (0.10.1), freeze traffic, riots, teleport bookmarks, 1,414 named Locations, 1,424 scenario animations.
   Every teleport lands you on the ground (or the water), never under it
 - **Languages:** English and Simplified Chinese (Menu Settings > Language), translated by [xuanwoa](https://github.com/xuanwoa)
-- **Addons:** other people's pages in the menu. Drop an addon's `.asi` next to `Kerosene.asi` and it shows under
+- **Addons:** other people's pages in the menu. Drop an addon's `.asi` next to `splitpath-kerosene.asi` and it shows under
   **Addons**, switched on and off in Addon Settings, with every call guarded (see [Addons](#addons))
 - Custom themes (`themes\*.ini`), keyboard and Xbox / PlayStation pads
 
@@ -238,9 +240,9 @@ Every feature, with its status, is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Translation
 
-Kerosene ships in English (US) and **Simplified Chinese** (简体中文), translated by [xuanwoa](https://github.com/xuanwoa) (0.10.0, [pull request #15](https://github.com/ACDevkit/Kerosene/pull/15)).
+splitpath-kerosene ships in English (US) and **Simplified Chinese** (简体中文), translated by [xuanwoa](https://github.com/xuanwoa) (0.10.0, [pull request #15](https://github.com/ACDevkit/Kerosene/pull/15)).
 English is the default. To switch, open **Menu Settings > Language**, pick 简体中文 and restart the game (it's saved
-as `language=zh-CN` in `Kerosene\settings.ini`). Menus, descriptions, notifications, ESP and overlay labels and the
+as `language=zh-CN` in `splitpath-kerosene\settings.ini`). Menus, descriptions, notifications, ESP and overlay labels and the
 names of vehicles, peds, weapons, places, animations and wardrobe items are translated; anything that isn't yet
 shows in English.
 
@@ -249,18 +251,18 @@ keep game-facing identifiers such as model names, hashes and location IDs unchan
 
 ## Addons
 
-An addon adds its own pages to Kerosene's menu: a separate `.asi`, made by anyone, whose pages show under **Addons**
+An addon adds its own pages to splitpath-kerosene's menu: a separate `.asi`, made by anyone, whose pages show under **Addons**
 on the main menu (0.10.0, the addon API by [NaVAWU](https://github.com/NaVAWU),
 [pull request #30](https://github.com/ACDevkit/Kerosene/pull/30)).
 
-- **Install one:** copy its `.asi` into your mods folder next to `Kerosene.asi`, then start the game (or press
+- **Install one:** copy its `.asi` into your mods folder next to `splitpath-kerosene.asi`, then start the game (or press
   **Insert** to reload plugins) and open **Addons**. Delete the file to remove it.
 - **Addons > Addon Settings:** switch each addon on or off (it's remembered), see its status and last error, rescan,
   and set limits. An addon that crashes is caught; three crashes in 30 seconds switch it off until you switch it on
   again.
 - **Only install addons you trust:** an addon is native code running inside the game, like any plugin.
 - **Make one:** a single C header (`include/kerosene_addon.h`) and two exported functions. Add buttons, switches,
-  numbers, lists and text prompts, keep settings between sessions, add vehicles, peds, places and themes to Kerosene's
+  numbers, lists and text prompts, keep settings between sessions, add vehicles, peds, places and themes to splitpath-kerosene's
   lists, run code every frame, and hear about spawns, teleports and Turn Everything Off. Start with the two examples in
   `examples\` (double-click their `build.bat`) and [docs/ADDONS.md](docs/ADDONS.md) (also at
   [kerosene.gg/addons](https://kerosene.gg/addons/)): installing, a first addon in a few minutes, how it works and the
@@ -282,24 +284,24 @@ on the main menu (0.10.0, the addon API by [NaVAWU](https://github.com/NaVAWU),
 | Noclip | WASD (where the camera looks), Space/E up, Ctrl/Q down, Shift fast, Alt slow | left stick, triggers |
 | Freecam | WASD, Space/E up, Ctrl/Q down, Shift fast, Alt slow, mouse or arrows look, Z/X zoom | left stick, triggers, right stick look |
 
-\* Hotkeys can be changed in Menu Settings > Hotkeys (press a row, then the new key) or in `Kerosene\settings.ini`
+\* Hotkeys can be changed in Menu Settings > Hotkeys (press a row, then the new key) or in `splitpath-kerosene\settings.ini`
 (`menu_key`, `clean_key`, `ghost_key`, `noclip_key`, `first_person_key`: F1-F12, Home, End, Page Up, Page Down, Delete, Num * / - +, Scroll Lock,
 Pause, or `auto`). darner uses F1-F3, F7 and F8 for its own menus; larp F5 (force on-foot), F6 (lets the mouse go), F7
 (its first-person view), F8 (vehicle camera auto-center), F9 and F10 (GIMZZY's build also F2); Nerr F1 to F4 (settings,
 FPS advisor, performance and pipeline panels), F6, F7 (Menyoo), F9 (mouse) and F10; MiniXS F1, F3, F5 to F8, F10 and F12;
-Vodka F5 to F10. Those can't be Kerosene hotkeys there, and a saved key that is one of them goes back to automatic with a
+Vodka F5 to F10. Those can't be splitpath-kerosene hotkeys there, and a saved key that is one of them goes back to automatic with a
 notification; ViceHook uses ` and Insert.
 Pads, under every layer, USB or Bluetooth, with nothing to install (0.10.2): Xbox pads (and anything Steam Input,
 DS4Windows or an 8BitDo in X mode shows as one), PlayStation pads (DualShock 4, DualSense, DualSense Edge) and Switch Pro
 controllers (8BitDo pads in Switch mode too); under larp and its forks also every other pad the layer reads through
 `SDL3.dll`.
-- **In the menu:** Kerosene reads PlayStation and Switch Pro pads itself (read only: the layer's own reading, rumble and
+- **In the menu:** splitpath-kerosene reads PlayStation and Switch Pro pads itself (read only: the layer's own reading, rumble and
   light bar are untouched), and the button labels follow the pad (cross / circle / R1 on a PlayStation pad). While the
   menu is open the game doesn't get the d-pad, A and B, whichever way the layer reads the pad.
 - **In the game:** a larp without `SDL3.dll` (plain larp's package has none) gets the official one from the larp zip, so
   larp reads PlayStation and Switch pads itself; a layer's own `SDL3.dll` is never replaced. Under a layer that only reads
-  Xbox pads (VIctory, foxhound, Ocean Drive, darner), Kerosene shows your pad to it as an Xbox pad, inside the game: only
-  when the layer doesn't already read the pad itself (Kerosene checks what the game gets), only in an empty slot, and never
+  Xbox pads (VIctory, foxhound, Ocean Drive, darner), splitpath-kerosene shows your pad to it as an Xbox pad, inside the game: only
+  when the layer doesn't already read the pad itself (splitpath-kerosene checks what the game gets), only in an empty slot, and never
   while a real Xbox pad, DS4Windows or Steam Input is connected. In-game prompts then show Xbox buttons, and rumble isn't
   passed on to the pad yet. `pad_emulation=0` in `settings.ini` turns it off.
 
@@ -310,8 +312,8 @@ your report.
 
 **Pad works in the game but not in the menu?** Fixed in 0.10.2: a PlayStation or Switch Pro pad reached the menu only
 when the layer read it through `SDL3.dll`, so under VIctory, foxhound, Ocean Drive, darner and some larp builds it did
-nothing there. Kerosene now reads those pads itself. Its log says how pads reach the menu (`pads:` lines); send it with
-your report if one still doesn't. `tests\pads\run-pads-test.cmd live` shows what Kerosene reads from your pad without
+nothing there. splitpath-kerosene now reads those pads itself. Its log says how pads reach the menu (`pads:` lines); send it with
+your report if one still doesn't. `tests\pads\run-pads-test.cmd live` shows what splitpath-kerosene reads from your pad without
 the game.
 
 **Keyboard while the menu is open (0.10.2):** only the keys the menu uses (arrows, numpad 0 2 4 5 6 8, Enter, Backspace
@@ -319,7 +321,7 @@ and the menu key) are kept from the game, so you can still walk, drive and fly w
 Typing in a text box, setting a hotkey, freecam and noclip keep every key, as before. `menu_keys_only=0` in
 `settings.ini` keeps the whole keyboard from the game while the menu is open (0.10.1's way). In the driver's seat, W
 and S are the throttle and brake on every layer, menu open or not: where a layer (MiniXS, say) leaves them as the left
-stick, Kerosene adds the triggers itself, and leaves a layer that already gets them right alone (`keyboard_driving=0`
+stick, splitpath-kerosene adds the triggers itself, and leaves a layer that already gets them right alone (`keyboard_driving=0`
 turns this off).
 
 Text prompts (bookmark names, searches, coordinates): type, Enter saves, Esc cancels.
@@ -349,18 +351,18 @@ marked **N/A**, and say what to use instead. The full list, with the reasons, is
 - Body Shape is EXP and for Jason and Lucia only (never a model you became); don't run it together with the Modmee
   Character Editor itself.
 - Bodyguards: police outfits can't be guards (the game turns them on you when you're wanted). See [research/bodyguards/POLICE.md](research/bodyguards/POLICE.md).
-- larp only: larp can stop with "GPU device removed"; the fix is the NVIDIA driver setting 0x001abc0f. larp's own first person (F7) and Kerosene's First Person (F12 there) are two ways to one view: use one. See [research/larp/NOTES.md](research/larp/NOTES.md).
+- larp only: larp can stop with "GPU device removed"; the fix is the NVIDIA driver setting 0x001abc0f. larp's own first person (F7) and splitpath-kerosene's First Person (F12 there) are two ways to one view: use one. See [research/larp/NOTES.md](research/larp/NOTES.md).
 
 ## Building from source
 
 1. Install [Visual Studio](https://visualstudio.microsoft.com) 2022 or newer (Community is free) or the Build
    Tools, with the **Desktop development with C++** workload.
 2. Double-click `build.bat`. It finds the compiler, builds against the ViceHook SDK in `sdk\vicehook`, and writes
-   `build\Kerosene.asi`.
+   `build\splitpath-kerosene.asi`.
 
-`release.bat` does the same, then makes the two install zips in `dist\` (`Kerosene-<version>-victory-darner.zip`, and
-`Kerosene-<version>-larp.zip` laid out for larp, which also covers Nerr and Vodka), each with `install.bat` and
-`update.bat`, and `dist\Kerosene-<version>-SHA256SUMS.txt`, their SHA-256 list. Attach all three to the release
+`release.bat` does the same, then makes the two install zips in `dist\` (`splitpath-kerosene-<version>-victory-darner.zip`, and
+`splitpath-kerosene-<version>-larp.zip` laid out for larp, which also covers Nerr and Vodka), each with `install.bat` and
+`update.bat`, and `dist\splitpath-kerosene-<version>-SHA256SUMS.txt`, their SHA-256 list. Attach all three to the release
 (`tools\publish_release.ps1`): `update.bat` only installs a release whose zips it can check against that list. It expects the `ViceHook.dll` to ship at `build\ViceHook.dll`, or `VICEHOOK_DLL`,
 and ViceHook's loader at `build\xinput1_4.dll`, or `VICEHOOK_LOADER`. The loader already finds `mods\` beside
 `vodka.exe`;
@@ -370,7 +372,7 @@ ViceHook SDK, set `VICEHOOK_SDK` to the folder with `inc\natives.h`. The version
 and add a `CHANGELOG.md` entry for every build you hand out.
 
 **Fork:** `build.bat` also compiles Lua's C sources in `third_party\lua` as C++ (`/TP`), so a Lua error unwinds
-through Kerosene's code like any other exception. There's nothing extra to install.
+through splitpath-kerosene's code like any other exception. There's nothing extra to install.
 
 How the code is organised, the data files and the research notes are in [docs/DEVELOPING.md](docs/DEVELOPING.md). Writing your own menu pages as an addon: [docs/ADDONS.md](docs/ADDONS.md); the examples are in `examples\`.
 
@@ -470,6 +472,6 @@ Forks and rebuilds are welcome under the MIT terms: keep the copyright and permi
 third-party credits above and in `release\THIRD-PARTY.txt`, which carry their own terms (the NativeDB and the landmarks
 data need attribution under CC BY 4.0). Third-party parts keep their own licences.
 
-**Fork:** the splitpath-mods fork is released under the same MIT licence. `LICENSE` is unchanged and still names
+**Fork:** splitpath-kerosene, the splitpath-mods fork, is released under the same MIT licence. `LICENSE` is unchanged and still names
 ACDevkit and the Kerosene contributors, and the fork's changes are offered under those same terms. The official
 Kerosene source and site are still the ones linked above.
