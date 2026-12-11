@@ -1,8 +1,11 @@
 # splitpath-mods fork of Kerosene
 
-This is a fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene). Everything below sits on top of
-upstream's `main`. The rest of the README is upstream's, and the fork is merged with upstream from time to time.
-Everything here is for **story mode only**.
+This is a fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene). Kerosene is made by **ACDevkit and the
+Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it goes to them. Their full credits
+are in the README's Credits section. The features below sit on top of upstream's `main`, and the fork is merged with
+upstream from time to time. Everything here is for **story mode only**. This is not an official Kerosene release, so
+please report problems with these features [on this fork](https://github.com/splitpath-mods/Kerosene/issues), not to
+upstream.
 
 ## What the fork adds
 
@@ -32,7 +35,7 @@ as C++ (`/TP`), so a Lua error unwinds through Kerosene's code like any other ex
 - The **Bodyguards & Peds** page has the feature set of Simple Trainer's bodyguard and ped menus.
   The Lua API is named after [Stand](https://stand.sh)'s. All of them are independent
   rewrites: no code from those projects is included, and they are not affiliated with this fork.
-- GTA VI natives and task names: VISE and the SixNG enum dumps (see `release/THIRD-PARTY.txt` for upstream's
-  data credits).
+- GTA VI natives and task names: [VISE](https://github.com/letilav0/VISE) by letilav0 (MIT) and SixNG by holdmysocks
+  (the game's enum names), both already credited upstream (see `release/THIRD-PARTY.txt`).
 
 The fork is MIT-licensed, the same as upstream.

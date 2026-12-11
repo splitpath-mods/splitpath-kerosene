@@ -1,6 +1,11 @@
-# Kerosene v0.10.2-alpha
+# Kerosene v0.10.2-alpha (splitpath-mods fork)
 
-> **splitpath-mods fork.** It adds Lua scripts, a Bodyguards & Peds page, Duel, Police Traffic and Increased Mass on top of upstream. See [FORK.md](FORK.md). Everything below is upstream's README.
+> **This is the [splitpath-mods](https://github.com/splitpath-mods) fork of [Kerosene](https://github.com/ACDevkit/Kerosene).**
+> Kerosene is made by **ACDevkit and the Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it
+> goes to them. This fork adds [a few features](#what-this-fork-adds) on top of upstream's `main`. Apart from that section,
+> the fork notes in Building and Credits, and the fork paragraph in Licence, this README is upstream's.
+> This is **not an official Kerosene release**: please report problems with the fork's features
+> [here](https://github.com/splitpath-mods/Kerosene/issues), not to upstream.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/eb4a60bf-39e7-4843-a749-6da4acd803c0" alt="Kerosene.gg" width="55%">
@@ -72,6 +77,26 @@ catalog, unowned pieces included; **Character Looks**; **Simplified Chinese**; *
 **310 animals** by class and habitat, with **controls to attack, jump, call and fly** as one; **Run Speed** goes up to
 5x; a tidier Player page with Cash & Bank on its own page; the Police Stockade and Tempesta spawn with their bodies
 again. Everything is in the [changelog](CHANGELOG.md).
+
+## What this fork adds
+
+Everything here is story mode only, like Kerosene. For details, menu paths and credits, see [FORK.md](FORK.md).
+
+- **Lua Scripts** (main menu): runs your own `.lua` files from `mods\Kerosene\scripts\`. Lua 5.4.7 is built in,
+  with a Stand-style API for menus, natives, entities and coroutines. Docs: [docs/LUA.md](docs/LUA.md).
+- **Vehicle Theft** (example script): NPCs spawn nearby and steal the nearest vehicle. They find it locked, smash a
+  window, set off the alarm, hotwire it and drive off.
+- **Bodyguards & Peds (Simple Trainer)** (main menu): random or custom bodyguards, random weapons, drivers that follow
+  you or drive you, attackers, spawned or saved peds hired as bodyguards, and animations on your guards.
+- **Duel**: two armed NPCs fight each other, each with its own weapon loadout.
+- **NPC weapon kits**: spawned and hired peds are armed through the game's inventory, so they no longer spawn unarmed.
+- **Police Traffic** (World): more patrol cars in ordinary traffic.
+- **Increased Mass** and **Mass Strength** (Vehicle Options): a ramming mode in the style of Menyoo's.
+
+**Getting it:** the download links above are upstream's official releases, and they **don't** include these features.
+To get the fork, build it from this repository (see [Building from source](#building-from-source)). Then put
+`build\Kerosene.asi` in your mods folder and copy the `data` folder's contents into `mods\Kerosene\`, the same way
+the release zips are laid out. `release.bat` builds both zips with the fork's files included.
 
 ## Install
 
@@ -344,6 +369,9 @@ optional) also stops it from ever taking a `mods\ViceHook.dll` in the folder abo
 ViceHook SDK, set `VICEHOOK_SDK` to the folder with `inc\natives.h`. The version lives in `src\version.h`: bump it
 and add a `CHANGELOG.md` entry for every build you hand out.
 
+**Fork:** `build.bat` also compiles Lua's C sources in `third_party\lua` as C++ (`/TP`), so a Lua error unwinds
+through Kerosene's code like any other exception. There's nothing extra to install.
+
 How the code is organised, the data files and the research notes are in [docs/DEVELOPING.md](docs/DEVELOPING.md). Writing your own menu pages as an addon: [docs/ADDONS.md](docs/ADDONS.md); the examples are in `examples\`.
 
 ## Credits
@@ -422,6 +450,18 @@ Each finding was checked against the game exe, and Kerosene's code is its own; `
 Not affiliated with Rockstar Games or Take-Two. Story mode only; Kerosene never touches online play. This repository
 contains no game files: the scripts in `tools/` read your own copy.
 
+### Fork credits
+
+The splitpath-mods fork is built entirely on the work credited above, by ACDevkit and the Kerosene contributors. In addition:
+
+- [Lua 5.4.7](https://www.lua.org) by Lua.org, PUC-Rio (MIT): built into the `.asi` for Lua Scripts (`third_party/lua`).
+- [MenyooSP](https://github.com/MAFINS/MenyooSP) by MAFINS and the Menyoo contributors (GPL-3.0): Increased Mass follows
+  the behaviour of its `set_vehicle_heavy_mass_tick`. It's written again for this game's natives, and no Menyoo code is included.
+- Simple Trainer: the Bodyguards & Peds page has the feature set of its bodyguard and ped menus. It's an independent rewrite.
+- [Stand](https://stand.sh): the Lua API's naming. Story mode only, with no code from Stand.
+
+These projects aren't affiliated with this fork, and none of their code is included.
+
 ## Licence
 
 Kerosene is MIT-licensed (`LICENSE`), copyright (c) 2026 ACDevkit and the Kerosene contributors. The official source is
@@ -429,3 +469,7 @@ Kerosene is MIT-licensed (`LICENSE`), copyright (c) 2026 ACDevkit and the Kerose
 Forks and rebuilds are welcome under the MIT terms: keep the copyright and permission notice in `LICENSE`, and keep the
 third-party credits above and in `release\THIRD-PARTY.txt`, which carry their own terms (the NativeDB and the landmarks
 data need attribution under CC BY 4.0). Third-party parts keep their own licences.
+
+**Fork:** the splitpath-mods fork is released under the same MIT licence. `LICENSE` is unchanged and still names
+ACDevkit and the Kerosene contributors, and the fork's changes are offered under those same terms. The official
+Kerosene source and site are still the ones linked above.

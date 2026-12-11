@@ -300,7 +300,10 @@ int buildMenu() {
     };
 
     ui::get(about)
-        .info("Kerosene", "A story-mode menu for GTA VI, built on the ViceHook SDK.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
+        .info("Kerosene", "A story-mode menu for GTA VI, built on the ViceHook SDK, by ACDevkit and the Kerosene contributors "
+              "(github.com/ACDevkit/Kerosene, kerosene.gg, MIT).", [] { return std::string("v" KEROSENE_VERSION_STRING); })
+        .info("This Build", "The splitpath-mods fork of Kerosene (github.com/splitpath-mods/Kerosene): Lua Scripts, Bodyguards & Peds, "
+              "Duel, Police Traffic and Increased Mass on top of ACDevkit's Kerosene. Not an official Kerosene release.")
         .info("Target", "", [] { return std::string(KEROSENE_GAME_BUILD_STR); })
         .info("ViceHook", "Script hook, overlay and spawn calls: github.com/0x000NULL/vicehook (MIT).")
         .info("GTA VI NativeDB", "Native names and signatures: ScriptHook VI's NativeDB (CC BY 4.0), github.com/modpapi/scripthook-vi.")
@@ -328,6 +331,10 @@ int buildMenu() {
         .info("Body Shape", "Body sliders, size, face, fit and bounce: the Modmee Character Editor by Modmee (github.com/Modmee), built on the research of KLVS and Z-ROX; body control names from SixNG by holdmysocks.")
         .info("Hotkeys under larp", "The menu off larp's F5 and F8, and keys of their own for Nerr and MiniXS: Marek-Codex (github.com/Marek-Codex), pull request #49.")
         .info("Vehicle Mods", "Live custom paint from the game's own paint catalog, and nitrous: Marek-Codex, pull request #23, after VISE by letilav0 (MIT).")
+        .info("Lua Scripts", "Lua 5.4.7 by Lua.org, PUC-Rio (MIT), built in. The API is named after Stand's Lua API; Kerosene's code is its own.")
+        .info("Increased Mass", "Follows MenyooSP's heavy-mass behaviour (github.com/MAFINS/MenyooSP, GPL-3.0), written again for this game; "
+              "no Menyoo code is included.")
+        .info("Bodyguards & Peds", "The feature set of Simple Trainer's bodyguard and ped menus, as an independent rewrite.")
         .info("SDL 3", "In the larp zip, for larp builds without one: the official SDL3.dll (zlib licence), libsdl.org.")
         .info("Offline Only", "Story mode only. Kerosene never touches online play.");
     return id;
