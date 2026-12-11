@@ -1,0 +1,38 @@
+# splitpath-mods fork of Kerosene
+
+This is a fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene). Everything below sits on top of
+upstream's `main`. The rest of the README is upstream's, and the fork is merged with upstream from time to time.
+Everything here is for **story mode only**.
+
+## What the fork adds
+
+| Feature | Where in the menu | Code |
+|---|---|---|
+| **Lua Scripts**: runs your own `.lua` files from `mods\Kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and a Stand-style API (menus, natives, entities, coroutines). | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
+| **Vehicle Theft** (example script): a group of NPCs spawn nearby and steal the nearest vehicle. Each one walks up, finds it locked, smashes the window and sets off the alarm, then hotwires it and drives off. | Lua Scripts > vehicle_theft | `data/scripts/vehicle_theft.lua` |
+| **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, spawned or saved peds hired as bodyguards, and animations on your guards. | Main menu > Bodyguards & Peds (Simple Trainer) | `src/bodyguards.cpp`, `src/peds.cpp`, `src/animations.cpp` |
+| **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Bodyguards & Peds > Duel | `src/duel.cpp` |
+| **NPC weapon kits**: peds you spawn or hire are given their weapons through the game's inventory, so they no longer spawn unarmed. | Peds, NPC Inspector, Duel | `src/weapons.cpp`, `src/game.cpp` |
+| **Police Traffic**: more patrol cars in ordinary traffic. | World > Police Traffic | `src/police.cpp` |
+| **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Vehicle Options | `src/mass.cpp` |
+
+## Building
+
+Build it the same way as upstream (`build.bat`, see the README). Lua's C sources in `third_party/lua` are compiled
+as C++ (`/TP`), so a Lua error unwinds through Kerosene's code like any other exception. Copy
+`data/scripts` and `data/lua` into `mods\Kerosene\` next to the `.asi`.
+
+## Credits
+
+- **Kerosene**: ACDevkit and the Kerosene contributors (MIT, `LICENSE`).
+- **Lua 5.4.7**: Lua.org, PUC-Rio (MIT, `third_party/lua/LICENSE.txt`).
+- **Increased Mass** follows the behaviour of MenyooSP's `set_vehicle_heavy_mass_tick` by MAFINS and the Menyoo
+  contributors ([MAFINS/MenyooSP](https://github.com/MAFINS/MenyooSP), GPL-3.0). It is written again for this
+  game's natives; none of Menyoo's code is included.
+- The **Bodyguards & Peds** page has the feature set of Simple Trainer's bodyguard and ped menus.
+  The Lua API is named after [Stand](https://stand.sh)'s. All of them are independent
+  rewrites: no code from those projects is included, and they are not affiliated with this fork.
+- GTA VI natives and task names: VISE and the SixNG enum dumps (see `release/THIRD-PARTY.txt` for upstream's
+  data credits).
+
+The fork is MIT-licensed, the same as upstream.
