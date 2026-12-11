@@ -1,9 +1,10 @@
-# splitpath-mods fork of Kerosene
+# splitpath-kerosene: the splitpath-mods fork of Kerosene
 
-This is a fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene). splitpath-kerosene is made by **ACDevkit and the
+This is a fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene). Kerosene is made by **ACDevkit and the
 Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it goes to them. Their full credits
 are in the README's Credits section. The features below sit on top of upstream's `main`, and the fork is merged with
-upstream from time to time. Everything here is for **story mode only**. This is not an official Kerosene release, so
+upstream from time to time. The fork renames the mod to **splitpath-kerosene** (`splitpath-kerosene.asi`,
+the `splitpath-kerosene` data folder, `splitpath-kerosene-<version>-*.zip`); the credits stay upstream's. Everything here is for **story mode only**. This is not an official Kerosene release, so
 please report problems with these features [on this fork](https://github.com/splitpath-mods/splitpath-kerosene/issues), not to
 upstream.
 
@@ -27,7 +28,8 @@ as C++ (`/TP`), so a Lua error unwinds through splitpath-kerosene's code like an
 
 ## Credits
 
-- **splitpath-kerosene**: ACDevkit and the Kerosene contributors (MIT, `LICENSE`).
+- **Kerosene**: ACDevkit and the Kerosene contributors (MIT, `LICENSE`). splitpath-kerosene is their Kerosene, renamed,
+  with the features above added.
 - **Lua 5.4.7**: Lua.org, PUC-Rio (MIT, `third_party/lua/LICENSE.txt`).
 - **Increased Mass** follows the behaviour of MenyooSP's `set_vehicle_heavy_mass_tick` by MAFINS and the Menyoo
   contributors ([MAFINS/MenyooSP](https://github.com/MAFINS/MenyooSP), GPL-3.0). It is written again for this
