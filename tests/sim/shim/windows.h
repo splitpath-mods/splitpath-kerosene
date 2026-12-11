@@ -149,3 +149,13 @@ struct WIN32_FIND_DATAW { DWORD dwFileAttributes; wchar_t cFileName[260]; };
 inline HANDLE FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*) { return INVALID_HANDLE_VALUE; }
 inline BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*) { return 0; }
 inline BOOL FindClose(HANDLE) { return 1; }
+
+// Lua API (lua_api.cpp): paths, key state.
+#define VK_LBUTTON 0x01
+#define VK_RBUTTON 0x02
+#define VK_MBUTTON 0x04
+#define VK_TAB 0x09
+#define VK_INSERT 0x2D
+inline short GetAsyncKeyState(int) { return 0; }
+inline int _wcsicmp(const wchar_t* a, const wchar_t* b) { for (;; ++a, ++b) { wint_t x = towlower(*a), y = towlower(*b); if (x != y || !x) return int(x) - int(y); } }
+inline DWORD GetFullPathNameW(const wchar_t* p, DWORD n, wchar_t* out, wchar_t**) { size_t k = wcslen(p); if (k + 1 > n) return DWORD(k + 1); wcscpy(out, p); return DWORD(k); }
