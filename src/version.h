@@ -1,7 +1,7 @@
 // Kerosene - version information. Bump these for every build you hand out, and add a CHANGELOG.md entry.
 #pragma once
 
-#define KEROSENE_NAME           "Kerosene"
+#define KEROSENE_NAME           "splitpath-kerosene"
 #define KEROSENE_VERSION_MAJOR  0
 #define KEROSENE_VERSION_MINOR  10
 #define KEROSENE_VERSION_PATCH  2

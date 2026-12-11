@@ -974,7 +974,7 @@ void giInstall() {
         if (r != 0) {
             g_giKeysDone = true;
             if (r > 0 && g_giKeyTables > 0)
-                util::log("keyboard: the game's own keyboard input (GameInput) leaves out the keys Kerosene keeps from it");
+                util::log("keyboard: the game's own keyboard input (GameInput) leaves out the keys splitpath-kerosene keeps from it");
             else if (r < 0)
                 util::log("keyboard: a fault while filtering the game's GameInput keyboard: left alone");
         }
@@ -1383,7 +1383,7 @@ void emuTick() {
     if (!g_giInput) {
         if (g_giUnreachable) {
             g_emuMode = kEmuOff;
-            util::log("pads: without the game's GameInput Kerosene can't tell whether the layer reads your %s: no Xbox pad "
+            util::log("pads: without the game's GameInput splitpath-kerosene can't tell whether the layer reads your %s: no Xbox pad "
                       "emulation (DS4Windows or Steam Input for the game)", kindName(g_hidKind));
         }
         return;  // not yet made (giInstall, every 3 s)
@@ -1465,7 +1465,7 @@ void driveStep(bool w, bool s, ULONGLONG now) {
         if ((g_driveNeedRT || g_driveNeedLT) && g_driveSaid != 1) {
             g_driveSaid = 1;
             util::log("keyboard: in the driver's seat the layer doesn't make %s the %s (its pad: LT %.2f, RT %.2f, left stick "
-                      "Y %.2f): Kerosene adds it while the key is held (settings.ini keyboard_driving=0 turns this off)",
+                      "Y %.2f): splitpath-kerosene adds it while the key is held (settings.ini keyboard_driving=0 turns this off)",
                       w ? "W" : "S", w ? "throttle" : "brake", lt, rt, ly);
         } else if (!g_driveNeedRT && !g_driveNeedLT && !g_driveSaid) {
             g_driveSaid = 2;

@@ -126,7 +126,7 @@ static void saveOriginal() {
     ini.set("original_char", g_original.valid() ? util::fmt("%08X", g_originalChar) : "");
     ini.seti("original_borrowed", g_original.valid() && g_borrowedNpc ? 1 : 0);
     ini.set("original_session", g_original.valid() ? util::gameSessionId() : "");
-    ini.save(util::dataDir() + L"state.ini", "# Kerosene runtime state (used to recover after a hot reload)\n");
+    ini.save(util::dataDir() + L"state.ini", "# splitpath-kerosene runtime state (used to recover after a hot reload)\n");
 }
 static void loadOriginal() {
     static bool done = false;

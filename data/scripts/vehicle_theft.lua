@@ -1,4 +1,4 @@
--- Vehicle Theft, as a Kerosene Lua script. Story mode.
+-- Vehicle Theft, as a splitpath-kerosene Lua script. Story mode.
 --
 -- NPC thieves appear a short way from the nearest vehicles, run
 -- up to them, smash the driver's window, drag the driver out (you too, if you let them take yours), hotwire it and

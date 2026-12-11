@@ -61,8 +61,8 @@ void buildMenus() {
         .link("Visuals", visualsM, "ESP for peds and vehicles, waypoint marker, crosshair, game minimap blips, overlay radar, info panel, hide from capture.")
         .link("Time & Weather", timeM, "Slow motion, time-of-day scrubber, every weather type of the game, rain, wind and snow.")
         .link("Mission", mission, "Force a mission fail.")
-        .link("Addons", addonsM, "Pages added by other plugins that use Kerosene's addon API.")
-        .link("Lua Scripts", luaM, "Run your own .lua scripts from mods\\Kerosene\\scripts: menus, natives, spawning, all in story mode.")
+        .link("Addons", addonsM, "Pages added by other plugins that use splitpath-kerosene's addon API.")
+        .link("Lua Scripts", luaM, "Run your own .lua scripts from mods\\splitpath-kerosene\\scripts: menus, natives, spawning, all in story mode.")
         .link("Menu Settings", settingsM, "Position, colours, themes, language (English or Simplified Chinese), hotkeys, clean recording mode, diagnostics.");
 }
 
@@ -90,9 +90,9 @@ void uiMain() {
     util::log("v%s ready (game %u, ViceHook %06X, %s): %s opens the menu", KEROSENE_VERSION_STRING, ver, getHookVersion(),
               ui::layerName(), key.c_str());
     if (ver != KEROSENE_GAME_BUILD)
-        util::toast("Kerosene v%s: untested game build %u (made for " KEROSENE_GAME_BUILD_STR ")", KEROSENE_VERSION_STRING, ver);
+        util::toast("splitpath-kerosene v%s: untested game build %u (made for " KEROSENE_GAME_BUILD_STR ")", KEROSENE_VERSION_STRING, ver);
     else
-        util::toast("Kerosene v%s ready: %s opens the menu (pad: RB + d-pad left)", KEROSENE_VERSION_STRING, key.c_str());
+        util::toast("splitpath-kerosene v%s ready: %s opens the menu (pad: RB + d-pad left)", KEROSENE_VERSION_STRING, key.c_str());
 
     bool recovered = false;
     double last = util::now();

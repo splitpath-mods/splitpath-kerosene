@@ -279,7 +279,7 @@ void buildSavedNpcs() {
                 .right([i] { spawnSavedNpc(i); }, "Spawn")
                 .val([i] { return util::fmt("Slot %d", i); });
         }
-        m.info("Slots Used", "Saved NPCs are kept between game sessions (Kerosene\\saved_npcs.ini).",
+        m.info("Slots Used", "Saved NPCs are kept between game sessions (splitpath-kerosene\\saved_npcs.ini).",
                [used] { return util::fmt("%d / %d", used, wardrobe::kSavedNpcs); });
     };
     ui::get(g_npcPage).rebuild = [](ui::Menu& m) {
@@ -343,7 +343,7 @@ void readSavedLooks() {
 bool writeSavedLooks(const std::vector<SavedLook>& looks) {
     util::Ini ini;
     for (const SavedLook& l : looks) ini.set(util::fmt("%016llX.%d", (unsigned long long)l.model, l.index), "1");
-    return ini.save(savedLooksPath(), "# Kerosene saved character looks (Peds > Saved Character Looks): <model key>.<look> = 1\n");
+    return ini.save(savedLooksPath(), "# splitpath-kerosene saved character looks (Peds > Saved Character Looks): <model key>.<look> = 1\n");
 }
 
 void spawnInLook(const SavedLook l) {
@@ -366,7 +366,7 @@ void buildSavedLooks() {
                 .right([l] { spawnInLook(l); }, "Spawn")
                 .exp();
         }
-        m.info("Saved", "Starred looks are kept between game sessions (Kerosene\\saved_character_looks.ini).",
+        m.info("Saved", "Starred looks are kept between game sessions (splitpath-kerosene\\saved_character_looks.ini).",
                [] { return util::fmt("%zu / %d", g_savedLooks.size(), kMaxSavedLooks); });
     };
     ui::get(g_lookPage).rebuild = [](ui::Menu& m) {

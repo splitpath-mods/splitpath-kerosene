@@ -282,7 +282,7 @@ void flushValues(Addon& a) {
     a.valuesAt = util::now();
     CreateDirectoryW((util::dataDir() + L"addons\\").c_str(), nullptr);
     CreateDirectoryW(addonDirW(a).c_str(), nullptr);
-    if (!a.values.save(addonDirW(a) + L"values.ini", "# Kerosene: values this addon asked to keep (page/label = value)\n"))
+    if (!a.values.save(addonDirW(a) + L"values.ini", "# splitpath-kerosene: values this addon asked to keep (page/label = value)\n"))
         util::log("addon %s: could not write values.ini", a.info.id);
 }
 
@@ -991,7 +991,7 @@ void rebuildPage(ui::Menu& m) {
     m.link("Addon Settings", g_settingsId, "Switch addons on and off, rescan for new ones, limits.");
     const std::vector<Addon*> list = listed();
     if (list.empty()) {
-        m.info("No addons loaded", "An addon is a plugin in the mods folder that uses Kerosene's addon API. It is found within a couple of minutes of the game starting.");
+        m.info("No addons loaded", "An addon is a plugin in the mods folder that uses splitpath-kerosene's addon API. It is found within a couple of minutes of the game starting.");
         return;
     }
     for (Addon* a : list) {
@@ -1019,8 +1019,8 @@ void rebuildLimits(ui::Menu& m) {
 
 void rebuildSettings(ui::Menu& m) {
     m.toggle("Addons Enabled", &g_cfg.enabled, "Master switch. Off: every addon is stopped and none is started.", [] { setMaster(); });
-    m.toggle("Save Addon Values", &g_cfg.saveValues, "Remember the values an addon asked to keep (in its folder under mods\\Kerosene\\addons), and give them back next time. Off: they start from the addon's own defaults.", [] { settingsm::save(); });
-    m.action("Rescan Addons", "Look for newly loaded addons now (otherwise Kerosene looks a few times after the game starts, then every 2 minutes).", [] {
+    m.toggle("Save Addon Values", &g_cfg.saveValues, "Remember the values an addon asked to keep (in its folder under mods\\splitpath-kerosene\\addons), and give them back next time. Off: they start from the addon's own defaults.", [] { settingsm::save(); });
+    m.action("Rescan Addons", "Look for newly loaded addons now (otherwise splitpath-kerosene looks a few times after the game starts, then every 2 minutes).", [] {
         const size_t before = g_addons.size();
         instance::rescan();
         util::notify("Rescan done: %d new addon(s)", int(g_addons.size() - before));
@@ -1105,7 +1105,7 @@ bool load(const Module& mod) {
         return false;
     }
     if (info.abi_major != KEROSENE_ADDON_ABI_MAJOR || info.abi_minor > KEROSENE_ADDON_ABI_MINOR) {
-        util::log("addon %s: rejected (built for addon API %u.%u, this Kerosene has %u.%u)", info.id, info.abi_major, info.abi_minor,
+        util::log("addon %s: rejected (built for addon API %u.%u, this splitpath-kerosene has %u.%u)", info.id, info.abi_major, info.abi_minor,
                   KEROSENE_ADDON_ABI_MAJOR, KEROSENE_ADDON_ABI_MINOR);
         return false;
     }

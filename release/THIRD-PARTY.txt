@@ -1,6 +1,10 @@
 Third-party material in Kerosene
 ================================
 
+splitpath-kerosene is the splitpath-mods fork of Kerosene by ACDevkit and the Kerosene contributors
+(https://github.com/ACDevkit/Kerosene, MIT). Everything below is upstream Kerosene's list, kept as it is,
+plus Lua at the end for the fork's Lua Scripts.
+
 ViceHook (MIT) - https://github.com/0x000NULL/vicehook
   ViceHook.dll and, in the larp zip, bin\xinput1_4.dll (ViceHook's loader for larp) are built from the
   larp-support branch of https://github.com/ACDevkit/vicehook: ViceHook 0.3.2 plus larp support

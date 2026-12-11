@@ -797,7 +797,7 @@ static void overlayWatch(double now, bool open) {
     const bool fills = wr.left <= mr.left && wr.top <= mr.top && wr.right >= mr.right && wr.bottom >= mr.bottom;
     HWND owner = f.hwnd ? GetWindow(f.hwnd, GW_OWNER) : nullptr;
     util::log("menu open but ViceHook's overlay isn't showing: game window %p (class %ls, %ldx%ld%s, style 0x%08lX), "
-              "overlay %s, drawn over window %p%s. Use the ViceHook.dll from the latest Kerosene download (its log has "
+              "overlay %s, drawn over window %p%s. Use the ViceHook.dll from the latest splitpath-kerosene download (its log has "
               "an \"overlay: ready\" line); with it, the overlay: lines above say why the menu is hidden.",
               (void*)fg, cls, wr.right - wr.left, wr.bottom - wr.top, fills ? ", fills the screen" : "",
               (unsigned long)GetWindowLongW(fg, GWL_STYLE), f.hwnd ? "exists" : "not created", (void*)owner,
@@ -1112,7 +1112,7 @@ int logoTex() {
         const float pw = be32(16), ph = be32(20);  // PNG IHDR
         if (pw > 0.f && ph > 0.f) g_logoAspect = pw / ph;
         else g_logo = -1;
-        util::log(g_logo >= 0 ? "banner.png loaded" : "Kerosene\\banner.png not found: drawing the wordmark");
+        util::log(g_logo >= 0 ? "banner.png loaded" : "splitpath-kerosene\\banner.png not found: drawing the wordmark");
     }
     return g_logo;
 }
@@ -1161,7 +1161,7 @@ bool ready() {
         }
     }
     if (glyphs >= 90) g_state = 1;
-    else util::log("Kerosene\\pricedown\\ letters missing: headings use the overlay font");
+    else util::log("splitpath-kerosene\\pricedown\\ letters missing: headings use the overlay font");
     return g_state > 0;
 }
 
@@ -1513,23 +1513,23 @@ void drawMenu() {
         drawImage(logo, SnapX(x + (w - lw) * 0.5f), SnapY(y + (th::BannerH - lh) * 0.45f), lw, lh, g_alpha);
     } else {
         float cx = x + w * 0.5f, cy = y + th::BannerH * 0.46f;
-        text("KEROSENE", cx + PX(3), cy + PY(3), 0.044f, WithA(acc2, 0xB0), 1);
-        text("KEROSENE", cx, cy, 0.044f, acc, 1);
+        text("SPLITPATH-KEROSENE", cx + PX(2), cy + PY(2), 0.030f, WithA(acc2, 0xB0), 1);
+        text("SPLITPATH-KEROSENE", cx, cy, 0.030f, acc, 1);
     }
     if (g_look.version)
         text("v" KEROSENE_VERSION_STRING, x + w - PX(8), y + th::BannerH - PY(12), th::TextFooter - 0.001f, WithA(th::TextDim, 0xC0), 2);
-    // kerosene.gg, bottom left opposite the version, on every theme: "kerosene" in soft white, ".gg" in the
+    // The name, bottom left opposite the version, on every theme: "splitpath" in soft white, "-kerosene" in the
     // accent, under a soft accent glow. Two-tone without measuring text: the whole name is drawn in the accent,
-    // then "kerosene" over it from the same left edge, which covers the same glyphs exactly. The glow is still
+    // then "splitpath" over it from the same left edge, which covers the same glyphs exactly. The glow is still
     // (a pulsing one changed the draw list every frame, so the overlay repainted all the time) and four copies.
     if (g_look.site) {
-        const char* site = "kerosene.gg";
+        const char* site = "splitpath-kerosene";
         const float sx = SnapX(x + PX(9)), sy = SnapY(y + th::BannerH - PY(12)), sz = th::TextFooter - 0.001f;
         const uint32_t glow = WithA(acc, 0x3A);
         static const int kOff[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
         for (const auto& o : kOff) text(site, sx + PX(float(o[0])), sy + PY(float(o[1])), sz, glow, 0);
         text(site, sx, sy, sz, WithA(acc, 0xFF), 0);
-        text("kerosene", sx, sy, sz, 0xF4EEFFFF, 0);
+        text("splitpath", sx, sy, sz, 0xF4EEFFFF, 0);
     }
     if (snowOn) xmas::snowCap(x, y, w);
     hgrad(x, y + th::BannerH - PY(2), w, PY(2), acc, acc2);

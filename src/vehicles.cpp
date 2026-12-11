@@ -655,7 +655,7 @@ int buildSpawner() {
                     "spawn gets one of its model's tracker-free presets (paint and trim can differ); a police version keeps its "
                     "look. Vehicle Options > Remove Tracker does it for the car you're in."))
             .toggle("No Key Needed", &vnokey::enabled(), "Every vehicle you spawn starts without the Key Cloner, at any point "
-                    "in the story: no \"Clone Key\", the engine starts. Kerosene unlocks it and clears its immobilizer as it "
+                    "in the story: no \"Clone Key\", the engine starts. splitpath-kerosene unlocks it and clears its immobilizer as it "
                     "appears (and again 1 s and 4 s later). Vehicle Options > Unlock (No Key) does it for the car you're in.")
             .integer("Spawn Limit", &g_limit, 2, 50, 1, "%d", "With Despawn Previous off: the most spawned vehicles kept. "
                      "Spawning one more deletes the oldest (never the one you're in).")

@@ -1,8 +1,8 @@
-# Kerosene addons
+# splitpath-kerosene addons
 
-An **addon** adds its own pages and options to Kerosene's menu. It's a separate `.asi` file, made by you or someone
-else, that sits next to `Kerosene.asi`; its pages show under **Addons** on the main menu, beside Kerosene's own. Addons
-work in Kerosene 0.10.0 and later (addon API 1.1). The addon API, its examples and its test are by
+An **addon** adds its own pages and options to splitpath-kerosene's menu. It's a separate `.asi` file, made by you or someone
+else, that sits next to `splitpath-kerosene.asi`; its pages show under **Addons** on the main menu, beside splitpath-kerosene's own. Addons
+work in splitpath-kerosene 0.10.0 and later (addon API 1.1). The addon API, its examples and its test are by
 [NaVAWU](https://github.com/NaVAWU) ([pull request #30](https://github.com/ACDevkit/Kerosene/pull/30)).
 
 This page has three parts: [using addons](#using-addons) (installing one, switching it on and off),
@@ -10,13 +10,13 @@ This page has three parts: [using addons](#using-addons) (installing one, switch
 [how it works](#how-it-works) with the full reference. For Kerosene itself, see the [README](../README.md).
 
 > **Only install addons you trust.** An addon is native code running inside the game, like any other plugin in your mods
-> folder. Kerosene catches an addon that crashes and switches it off, but it can't stop an addon that sets out to do harm.
+> folder. splitpath-kerosene catches an addon that crashes and switches it off, but it can't stop an addon that sets out to do harm.
 
 ## Using addons
 
 ### Install an addon
 
-1. Copy the addon's `.asi` file into your **mods folder**, next to `Kerosene.asi` and `ViceHook.dll`:
+1. Copy the addon's `.asi` file into your **mods folder**, next to `splitpath-kerosene.asi` and `ViceHook.dll`:
    - VIctory, foxhound and Ocean Drive: `%LOCALAPPDATA%\victory\mods`
    - darner: `%LOCALAPPDATA%\darner\mods`
    - larp (CNF), GIMZZY's build and larp-amd: the `mods` folder in larp's own folder
@@ -28,18 +28,18 @@ This page has three parts: [using addons](#using-addons) (installing one, switch
 3. Open the menu and go to **Addons**. Each addon is listed by name: select it to open its pages. A corner message
    (*Addon loaded: ...*) also says when one starts.
 
-To remove an addon, delete its `.asi`. Whatever it saved is in `mods\Kerosene\addons\<its id>\`: delete that folder too
-to forget its settings. Updating Kerosene (with `install.bat` or by hand) leaves your addons and their folders alone.
+To remove an addon, delete its `.asi`. Whatever it saved is in `mods\splitpath-kerosene\addons\<its id>\`: delete that folder too
+to forget its settings. Updating splitpath-kerosene (with `install.bat` or by hand) leaves your addons and their folders alone.
 
 ### Addon Settings
 
-**Addons > Addon Settings** has everything about addons. Your choices are saved in `Kerosene\settings.ini`.
+**Addons > Addon Settings** has everything about addons. Your choices are saved in `splitpath-kerosene\settings.ini`.
 
 | Row | What it does |
 |---|---|
 | **Addons Enabled** | Master switch. Off: every addon is stopped, and none is started |
-| **Save Addon Values** | Lets addons remember their settings between sessions (in their folder under `mods\Kerosene\addons`). Off: every addon starts from its own defaults |
-| **Rescan Addons** | Looks for new addons now (Kerosene also looks at start, after 5 and 30 seconds, then every 2 minutes) |
+| **Save Addon Values** | Lets addons remember their settings between sessions (in their folder under `mods\splitpath-kerosene\addons`). Off: every addon starts from its own defaults |
+| **Rescan Addons** | Looks for new addons now (splitpath-kerosene also looks at start, after 5 and 30 seconds, then every 2 minutes) |
 | **Limits** | How much one addon may use: jobs, items, pages, events, notifications, log lines, list entries |
 | **Fault Limit**, **Fault Window** | How many crashes, in how many seconds, switch an addon off (3 in 30 s) |
 | **Slow Callback Warning** | Writes a line to `ViceHook.log` when an addon takes longer than this (5 ms) |
@@ -54,9 +54,9 @@ Open `ViceHook.log` (next to `ViceHook.dll`) and look for lines starting with `a
 
 | You see | Meaning |
 |---|---|
-| nothing | The file isn't in the same folder as `Kerosene.asi`, the game hasn't been restarted (or **Insert** pressed) since you copied it, it's a 32-bit build, or it isn't a Kerosene addon (it doesn't export `kerosene_addon_info` and `kerosene_addon_init`) |
+| nothing | The file isn't in the same folder as `splitpath-kerosene.asi`, the game hasn't been restarted (or **Insert** pressed) since you copied it, it's a 32-bit build, or it isn't a splitpath-kerosene addon (it doesn't export `kerosene_addon_info` and `kerosene_addon_init`) |
 | `exports kerosene_addon_init but not kerosene_addon_info` | The addon is broken: the second export is missing (in C++ both must be inside `extern "C"`) |
-| `rejected` | It was made for an addon API this Kerosene doesn't have, its `id` is empty or invalid, or another loaded addon already uses that id |
+| `rejected` | It was made for an addon API this splitpath-kerosene doesn't have, its `id` is empty or invalid, or another loaded addon already uses that id |
 | `found, switched off` | You (or the master switch) switched it off: switch it on in *Addon Settings* |
 | `kerosene_addon_init returned N, so it is switched off` | It refused to start (or crashed while starting): *Addon Settings* shows it as *Failed* |
 | `loaded, N page(s)` | It works; its pages are under **Addons** |
@@ -65,13 +65,13 @@ Open `ViceHook.log` (next to `ViceHook.dll`) and look for lines starting with `a
 
 ## Try the examples
 
-The Kerosene source has two example addons in `examples\`. Each folder has a `build.bat`: double-click it and it builds
-the `.asi` next to it. You need the same as for building Kerosene: Visual Studio 2022 or newer (Community is free) or
+The splitpath-kerosene source has two example addons in `examples\`. Each folder has a `build.bat`: double-click it and it builds
+the `.asi` next to it. You need the same as for building splitpath-kerosene: Visual Studio 2022 or newer (Community is free) or
 the Build Tools, with the **Desktop development with C++** workload. Then install the `.asi` as above.
 
 - **Example Addon** (`examples\example-addon`, builds `ExampleAddon.asi`): one of each kind of row, a counter that
   runs every frame, settings that are kept between sessions (change *Speed*, wait a moment, press **Insert**: it's still there),
-  an **Events** page that lists what Kerosene tells it (spawn a car or teleport, then look), a car added to the
+  an **Events** page that lists what splitpath-kerosene tells it (spawn a car or teleport, then look), a car added to the
   Vehicle Spawner (*Example Addon: Examples > buffalo*), and **More > Crash This Addon**, which crashes it on purpose:
   the third crash within 30 seconds switches it off, and *Addon Settings* shows the error and switches it back on.
 - **Chaos Addon** (`examples\chaos-addon`, builds `ChaosAddon.asi`): while **Chaos Mod** is on, a random effect hits
@@ -79,13 +79,13 @@ the Build Tools, with the **Desktop development with C++** workload. Then instal
   midnight or noon, invisibility, a full heal or low health); most last a short while and undo themselves. A bar at
   the top of the screen counts down to the next one. You can pick which effects are in, change the timing, or fire one
   by hand. *Turn Everything Off* stops it. Meant for offline story mode. It's the example of an addon that changes the
-  game itself, so it builds against the ViceHook SDK that ships with Kerosene in `sdk\vicehook`.
+  game itself, so it builds against the ViceHook SDK that ships with splitpath-kerosene in `sdk\vicehook`.
 
 ## Make your first addon
 
 ### 1. Write it
 
-You need one file from Kerosene: `include\kerosene_addon.h`. Make a folder with a copy of it and a file `hello.cpp`:
+You need one file from splitpath-kerosene: `include\kerosene_addon.h`. Make a folder with a copy of it and a file `hello.cpp`:
 
 ```cpp
 #include "kerosene_addon.h"
@@ -134,17 +134,17 @@ Open the **x64 Native Tools Command Prompt for VS** (in the Start menu), go to y
 This makes `Hello.asi`, a 64-bit DLL. `/MT` puts the C runtime inside it, so players don't need to install anything.
 Easier still: copy `examples\example-addon\build.bat` into your folder and replace `example_addon` and `ExampleAddon`
 in it with your own names (`hello`, `Hello`); then double-clicking it builds your addon. The addon links to nothing from
-Kerosene or ViceHook: the header is all it needs. Any compiler that makes a 64-bit Windows DLL works, and so does C.
+splitpath-kerosene or ViceHook: the header is all it needs. Any compiler that makes a 64-bit Windows DLL works, and so does C.
 
 ### 3. Run it
 
-Copy `Hello.asi` next to `Kerosene.asi`, start the game (or press **Insert**), and open **Addons > Hello > Press Me**.
+Copy `Hello.asi` next to `splitpath-kerosene.asi`, start the game (or press **Insert**), and open **Addons > Hello > Press Me**.
 While you work on it, change the code, build, and press **Insert** in game to load the new version.
 
 ### 4. Add more
 
-Every call takes `api->context` first (`c` below). Rows take a function Kerosene calls when the row is used, and a
-`user` pointer it passes back to that function. Kerosene keeps the value of a switch, number or list itself and calls
+Every call takes `api->context` first (`c` below). Rows take a function splitpath-kerosene calls when the row is used, and a
+`user` pointer it passes back to that function. splitpath-kerosene keeps the value of a switch, number or list itself and calls
 your function whenever it changes, so your function only has to react. The functions go at the top of your file:
 
 ```cpp
@@ -179,7 +179,7 @@ api->item_set_saved(c, power, 1);
 static const char* const kModes[] = {"Calm", "Wild"};
 api->add_list(c, page, "Mode", "Pick one.", kModes, 2, 0, onMode, nullptr);
 
-// A button whose work has to wait for the game (loading a model, spawning): it runs as a job on Kerosene's worker.
+// A button whose work has to wait for the game (loading a model, spawning): it runs as a job on splitpath-kerosene's worker.
 api->add_action(c, page, "Spawn Things", "Spawns things.", onSpawnPress, nullptr);
 
 // A second page, linked from the first, with a heading and a row of live text (keep that function fast: it runs
@@ -195,7 +195,7 @@ api->register_tick(c, onTick, nullptr);
 // Be told when the player uses Menu Settings > Turn Everything Off.
 api->subscribe(c, KEROSENE_EVENT_EFFECTS_OFF, onEffectsOff, nullptr);
 
-// Add a car to Kerosene's Vehicle Spawner: it shows under "<your addon's name>: My Cars".
+// Add a car to splitpath-kerosene's Vehicle Spawner: it shows under "<your addon's name>: My Cars".
 api->add_data(c, KEROSENE_DATA_VEHICLE, "My Cars", "buffalo", 0);
 ```
 
@@ -207,26 +207,26 @@ your tick or your jobs. `examples\example-addon\example_addon.cpp` uses nearly e
 - Pick an `id` that is yours alone, such as `io.github.you.name`, and never change it: it names your data folder and
   your saved values, and two addons with the same id can't both load.
 - Set `abi_minor` to the newest API you use. For a call added after 1.0, check `KEROSENE_API_HAS(api, field)` first, so
-  the addon still loads on an older Kerosene.
+  the addon still loads on an older splitpath-kerosene.
 - Keep your state in your own variables, and show a change you make from code with `item_set_*` (those calls don't
   call your function back).
 - Quick work goes in the tick, anything that must `WAIT` in a job. Never `WAIT` in a tick or a row's function.
 - Put anything that changes the game behind a switch that starts off, and switch it off on
   `KEROSENE_EVENT_EFFECTS_OFF`.
 - An overlay you draw yourself should draw nothing while `get_state` says clean recording mode is on.
-- Write files only in your own data folder (`get_data_dir`), nowhere else in `mods\Kerosene`.
-- Labels, descriptions and list options go through Kerosene's translation lookup like its own: with a language other
-  than English, text that is exactly one of Kerosene's own strings ("Status", "Speed") shows translated, anything else
+- Write files only in your own data folder (`get_data_dir`), nowhere else in `mods\splitpath-kerosene`.
+- Labels, descriptions and list options go through splitpath-kerosene's translation lookup like its own: with a language other
+  than English, text that is exactly one of splitpath-kerosene's own strings ("Status", "Speed") shows translated, anything else
   as you wrote it.
-- Don't build Kerosene's own source into an addon: a plugin that contains Kerosene's code is taken for a second copy of
-  Kerosene and stopped.
+- Don't build splitpath-kerosene's own source into an addon: a plugin that contains splitpath-kerosene's code is taken for a second copy of
+  splitpath-kerosene and stopped.
 
 ## How it works
 
 ```
 ViceHook loads your .asi        (game start, or Insert)
         |
-Kerosene finds it               its module scan: plugins in Kerosene's folder that export kerosene_addon_info
+splitpath-kerosene finds it               its module scan: plugins in splitpath-kerosene's folder that export kerosene_addon_info
         |                       and kerosene_addon_init (at start, after 5 s and 30 s, then every 2 minutes)
         v
 kerosene_addon_info             your id, name, version and API version; checked (API, a valid id nobody else uses)
@@ -235,23 +235,23 @@ kerosene_addon_info             your id, name, version and API version; checked 
 kerosene_addon_init(api)        you get the table of functions and build your pages; your first page is listed
         |                       under Addons
         v
-running                         Kerosene draws your rows and keeps their values; on a change it calls your
+running                         splitpath-kerosene draws your rows and keeps their values; on a change it calls your
         |                       function. Your tick runs every frame, jobs on the worker, events as they happen
         v
-kerosene_addon_shutdown         when it's switched off or Kerosene is unloaded; switched on again, init runs again
+kerosene_addon_shutdown         when it's switched off or splitpath-kerosene is unloaded; switched on again, init runs again
 ```
 
-- **Who does what.** Kerosene owns the menu: it draws your pages with its own look and theme, handles keys and the pad,
-  and remembers each row's value. Your addon owns its behaviour: Kerosene calls your functions and you do the work.
+- **Who does what.** splitpath-kerosene owns the menu: it draws your pages with its own look and theme, handles keys and the pad,
+  and remembers each row's value. Your addon owns its behaviour: splitpath-kerosene calls your functions and you do the work.
   Nothing on a page points into your addon's memory, so a page can change while it is open.
-- **Where your code runs.** Every function Kerosene calls (`kerosene_addon_info` and `_init`, row functions, the tick,
-  events) runs on Kerosene's menu fiber and must return quickly. A job runs on Kerosene's worker fiber, where
+- **Where your code runs.** Every function splitpath-kerosene calls (`kerosene_addon_info` and `_init`, row functions, the tick,
+  events) runs on splitpath-kerosene's menu fiber and must return quickly. A job runs on splitpath-kerosene's worker fiber, where
   it may `WAIT` for the game. Both are ViceHook script fibers, so natives can be called from either.
 - **The guard.** Every call into an addon is guarded. A crash or exception is caught and logged, and the addon keeps
   running; the third one within 30 seconds switches it off and saves it as off, and the player is told. A slow call is
   logged but never stopped.
 - **Limits.** Everything an addon can pile up is limited, and the player can change each limit in *Addon Settings >
-  Limits*: pending jobs (8; addons together never take the last 8 of the worker's 32 places, which stay Kerosene's),
+  Limits*: pending jobs (8; addons together never take the last 8 of the worker's 32 places, which stay splitpath-kerosene's),
   rows shown on a page (128), pages (32), event subscriptions (32), events waiting for delivery (64), one notification
   per 400 ms and 40 log lines per 10 s, and 2,000 list entries of each kind. A call over a limit fails (it returns 0,
   or `KEROSENE_QUEUE_FULL` for jobs) and a line is logged once.
@@ -259,7 +259,7 @@ kerosene_addon_shutdown         when it's switched off or Kerosene is unloaded; 
   stops; build everything again in `kerosene_addon_init`. A removed row's handle is never reused.
 - **Going away.** Switching an addon off calls its `kerosene_addon_shutdown` and hides its pages; switching it on
   calls `kerosene_addon_init` again (`api->init_reason` is `KEROSENE_INIT_REENABLED`). If its file is unloaded,
-  Kerosene notices within a second. Don't call Kerosene from `DllMain`: when you want to stop, call `unregister_addon`.
+  splitpath-kerosene notices within a second. Don't call splitpath-kerosene from `DllMain`: when you want to stop, call `unregister_addon`.
 
 ## Reference
 
@@ -290,8 +290,8 @@ The exact signature and limits of every call are in `include\kerosene_addon.h`.
 | `post_job` | runs a function on the worker fiber, where it may `WAIT` |
 | `subscribe`, `unsubscribe` | events (see below) |
 | `get_state` | flags: `KEROSENE_STATE_MENU_OPEN`, `KEROSENE_STATE_CLEAN_MODE`, `KEROSENE_STATE_HIDDEN_FROM_CAPTURE` |
-| `get_data_dir` | your own folder, `mods\Kerosene\addons\<id>\`, made if missing: keep your files there |
-| `add_data`, `add_location` | add a vehicle, ped, scenario or location to Kerosene's lists (see below) |
+| `get_data_dir` | your own folder, `mods\splitpath-kerosene\addons\<id>\`, made if missing: keep your files there |
+| `add_data`, `add_location` | add a vehicle, ped, scenario or location to splitpath-kerosene's lists (see below) |
 | `notify`, `log` | a corner message; a line in `ViceHook.log`, tagged with your id |
 | `unregister_addon` | stop being called, now |
 
@@ -302,7 +302,7 @@ text 128; a list has at most 128 options. A page takes 4,096 rows between two `m
 
 ### Saved values
 
-Call `item_set_saved(ctx, item, 1)` right after creating a switch, number, list or text row and Kerosene keeps its
+Call `item_set_saved(ctx, item, 1)` right after creating a switch, number, list or text row and splitpath-kerosene keeps its
 value in `values.ini` in your data folder. Next session the saved value replaces the one you created the row with, and
 your function is called with it on the next frame (not inside `kerosene_addon_init`). Rows are saved under
 "page title/label", so give saved rows labels that are unique on their page and don't rename them. The player can turn
@@ -311,18 +311,18 @@ this off with *Addon Settings > Save Addon Values*; then every row starts from y
 ### Vehicles, peds, scenarios, locations and themes
 
 An addon can add models to the spawner and the model changer, scenarios to the NPC Inspector, places to Locations and
-themes to *Menu Settings > Accent Color*, in two ways: files in its data folder (`mods\Kerosene\addons\<id>\`), or
-`add_data` and `add_location` calls. The files use the same formats as Kerosene's own:
+themes to *Menu Settings > Accent Color*, in two ways: files in its data folder (`mods\splitpath-kerosene\addons\<id>\`), or
+`add_data` and `add_location` calls. The files use the same formats as splitpath-kerosene's own:
 
 - `vehicles.txt` and `peds.txt`: `category|model name` or `category|model name|0xKEY`
 - `scenarios.txt`: `Label|0xHASH` or `Label|scenario_name`
-- `locations.txt`: `id|x|y|z|region|district|category|flags|name|area` (the format of Kerosene's own `locations.txt`).
+- `locations.txt`: `id|x|y|z|region|district|category|flags|name|area` (the format of splitpath-kerosene's own `locations.txt`).
   Ids are prefixed with your addon id, so they can't clash; `add_location` does the same from code.
 - `themes\*.ini`: theme files as described in `themes\README.txt`, with their images next to them. They appear in
   *Menu Settings > Accent Color* as *`<addon name>: <theme name>`*; up to 50 per addon.
 
 Models and places appear under the category *`<addon name>: <category>`* (*Other* when there is none), so they never
-mix with Kerosene's own or replace them. Kerosene checks every added model like its own and hides the ones the game
+mix with splitpath-kerosene's own or replace them. splitpath-kerosene checks every added model like its own and hides the ones the game
 rejects. A 4th column (a vehicle setup) is ignored in addon files. Everything an addon added goes away when it is
 switched off or stops. At most 2,000 of each kind per addon (*Addon Settings > Limits > Max Data Entries*).
 
@@ -334,7 +334,7 @@ returns a handle (0 on failure), `unsubscribe(ctx, handle)` drops it.
 | Event | Data |
 |---|---|
 | `KEROSENE_EVENT_MENU_OPENED`, `_MENU_CLOSED` | none |
-| `KEROSENE_EVENT_ENTITY_SPAWNED` | `KeroEntitySpawnedV1`: kind (ped or vehicle), model key, entity reference. Only for peds and vehicles Kerosene creates (not the ped made for the player's own body on a model change: that is `PLAYER_MODEL_CHANGED`) |
+| `KEROSENE_EVENT_ENTITY_SPAWNED` | `KeroEntitySpawnedV1`: kind (ped or vehicle), model key, entity reference. Only for peds and vehicles splitpath-kerosene creates (not the ped made for the player's own body on a model change: that is `PLAYER_MODEL_CHANGED`) |
 | `KEROSENE_EVENT_PLAYER_MODEL_CHANGED` | `KeroModelChangedV1`: old and new model key (the model changer, and going back) |
 | `KEROSENE_EVENT_EFFECTS_OFF` | none: *Turn Everything Off* was used; switch off what your addon applies |
 | `KEROSENE_EVENT_DATA_RELOADED` | none: *Reload Data Files* finished |
@@ -347,7 +347,7 @@ entity may stop existing later. A crash in an event function counts like any oth
 
 ### Settings in settings.ini
 
-Everything in *Addon Settings* is saved in `Kerosene\settings.ini`: `addons_enabled`, `addon_save_values`,
+Everything in *Addon Settings* is saved in `splitpath-kerosene\settings.ini`: `addons_enabled`, `addon_save_values`,
 `addon_fault_limit` (1-10), `addon_fault_window` (5-120 s), `addon_slow_ms` (0-50, 0 is off), `addon_job_cap`,
 `addon_max_items`, `addon_max_pages`, `addon_max_subscriptions`, `addon_max_events`, `addon_notify_ms`,
 `addon_log_lines`, `addon_max_data`, and `addon_disabled=id,id` (the addons you switched off). Values outside the
