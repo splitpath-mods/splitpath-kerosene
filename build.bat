@@ -77,8 +77,9 @@ set "VHLIBDIR=%~dp0build"
 :have_lib
 
 rem ---- 3. Kerosene.asi -------------------------------------------------------------------------
+rem Lua (third_party\lua) is compiled as C++ (/TP), so a Lua error unwinds through Kerosene's code like an exception.
 echo Building Kerosene.asi...
-cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ src\*.cpp /link /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib /OUT:build\Kerosene.asi
+cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ /TP src\*.cpp third_party\lua\*.c /link /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib shell32.lib /OUT:build\Kerosene.asi
 if errorlevel 1 goto fail
 
 echo.

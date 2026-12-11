@@ -160,7 +160,7 @@ int buildMenu() {
             util::notify("Data files reloaded");
             addons::event(KEROSENE_EVENT_DATA_RELOADED);
         })
-        .action("Turn Everything Off", "Switch off every Kerosene effect: player, world, visuals, NPC, freecam, noclip.", [] {
+        .action("Turn Everything Off", "Switch off every Kerosene effect: player, world, visuals, NPC, freecam, noclip, Lua scripts.", [] {
             freecam::ghost(false);
             freecam::setActive(false);
             noclip::off();
@@ -169,6 +169,7 @@ int buildMenu() {
             world::reset();
             visuals::reset();
             npc::reset();
+            luaapi::stopAll(true);
             util::notify("All Kerosene effects off");
             addons::event(KEROSENE_EVENT_EFFECTS_OFF);
         })
@@ -191,6 +192,7 @@ int buildMenu() {
             npc::reset();
             bodyshape::off();
             addons::shutdown();
+            luaapi::stopAll(false);  // still remembered: they start again with Kerosene
             ui::close();
             g_unloaded = true;
             util::notify("Kerosene unloaded");

@@ -318,6 +318,11 @@ void spawnSquad(int n);
 void dismissAll();
 void logState();
 void labTrace(bool on);  // lab bg trace on|off: what each guard does in a fight, in ViceHook.log
+// Make an existing ped one of your bodyguards (the Ped Spawner's "Spawn as Bodyguard", Saved NPCs' "Hire as
+// Bodyguard"). False, with why, when the squad is full, it's police, the player, or already a guard.
+bool recruit(const engine::Handle& p, std::string* why = nullptr);
+std::vector<engine::Handle> list();  // the guards still standing
+void trainerRows(ui::Menu& m);       // its rows on Bodyguards & Peds (Simple Trainer)
   // lab: each guard's group, relationship, distance, combat state
 }  // namespace bodyguards
 namespace peds {

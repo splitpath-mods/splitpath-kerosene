@@ -25,6 +25,7 @@ bool g_enter = true;
 uint32_t g_last = 0;
 std::string g_lastName;
 const std::vector<std::string> kTargets = {"You", "Nearest Ped", "Everyone Nearby"};
+int g_trainerWho = 0;  // Bodyguards & Peds (Simple Trainer): 0 your bodyguards, 1 the last spawned ped
 const std::vector<std::string> kMethods = {"In Place", "At Your Position"};
 
 void playOn(const Ped& p, uint32_t h) {
@@ -68,6 +69,25 @@ void stop() {
             if (p != me) TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
 }
 
+// Bodyguards & Peds (Simple Trainer): your bodyguards, or the Ped Spawner's last ped.
+std::vector<Ped> trainerTargets() {
+    std::vector<Ped> out;
+    if (g_trainerWho == 0) {
+        for (const engine::Handle& h : bodyguards::list()) out.push_back(toEntity(h));
+        if (out.empty()) util::notify("You have no bodyguards");
+    } else {
+        const Ped p = peds::lastSpawned();
+        if (game::exists(p)) out.push_back(p);
+        else util::notify("Spawn a ped in the Ped Spawner first");
+    }
+    return out;
+}
+int randomPeopleAnim() {
+    int tries = 0, i;
+    do { i = rand() % kCount; } while (std::string(kGroups[kAnims[i].group]) == "Animals" && ++tries < 50);
+    return i;
+}
+
 void addItems(ui::Menu& m, int group, const std::string& filter) {
     const std::string f = util::lower(filter);
     for (int i = 0; i < kCount; ++i) {
@@ -92,6 +112,22 @@ void search(int menuId) {
 }
 }  // namespace
 
+void trainerRows(ui::Menu& m) {
+    static const std::vector<std::string> who = {"Your Bodyguards", "Last Spawned Ped"};
+    m.list("Animate", &g_trainerWho, who, "Who the three rows below play on.")
+        .action("Play Last Animation on Them", "The animation you played last on the Animations page, on them.", [] {
+            if (!g_last) return util::notify("Play an animation on the Animations page first");
+            for (const Ped& p : trainerTargets()) playOn(p, g_last);
+        })
+        .val([] { return g_lastName.empty() ? std::string("-") : g_lastName; })
+        .action("Random Animation on Them", "Something different for each of them (people animations only).", [] {
+            for (const Ped& p : trainerTargets()) playOn(p, kAnims[randomPeopleAnim()].hash);
+        })
+        .action("Stop Their Animation", "End what they're playing.", [] {
+            for (const Ped& p : trainerTargets()) TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+        });
+}
+
 int buildMenu() {
     int id = ui::create("Animations", "animations");
     g_groupMenu = ui::create("Animations", "anim_group");
@@ -107,8 +143,7 @@ int buildMenu() {
             play(g_last, g_lastName);
         }).val([] { return g_lastName.empty() ? std::string("-") : g_lastName; });
         m.action("Random Animation", "Something different every time (people animations only).", [] {
-            int tries = 0, i;
-            do { i = rand() % kCount; } while (std::string(kGroups[kAnims[i].group]) == "Animals" && ++tries < 50);
+            const int i = randomPeopleAnim();
             const std::string name = i18n::nameHash("animation", kAnims[i].hash, kAnims[i].name);
             play(kAnims[i].hash, name);
             util::notify("%s", name.c_str());

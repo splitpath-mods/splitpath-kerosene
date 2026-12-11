@@ -29,6 +29,8 @@
 
 #include "weapons_default.inc"
 
+#include <random>
+
 namespace weapons {
 namespace {
 struct Weapon {
@@ -678,6 +680,118 @@ void onShotImpl() {
 }
 
 }  // namespace
+
+// ---- weapons for NPCs ---------------------------------------------------------------------------------------------
+// The game's cheat weapon collections (_GIVE_WEAPON_COLLECTION_TO_PED) leave NPCs unarmed in this game, so every NPC
+// weapon (Duel, Bodyguards, NPC Inspector, World) goes through the same inventory give Loadouts use on you, one weapon
+// at a time. A kit is a named choice (game::kWeaponSetNames): a built-in loadout, or a random weapon of a category,
+// resolved fresh for every ped.
+namespace {
+std::mt19937& npcRng() {
+    static std::mt19937 r{std::random_device{}()};
+    return r;
+}
+uint32_t randomOf(const std::vector<uint32_t>& v) {
+    if (v.empty()) return 0;
+    return v[std::uniform_int_distribution<size_t>(0, v.size() - 1)(npcRng())];
+}
+std::vector<uint32_t> inGroup(const std::string& group) {
+    validate();
+    std::vector<uint32_t> out;
+    for (const Weapon& w : g_all)
+        if (groupName(w.group) == group) out.push_back(w.hash);
+    return out;
+}
+// A gun of any kind but heavy weapons: what a "random gun" should be.
+std::vector<uint32_t> anyGun() {
+    std::vector<uint32_t> out;
+    for (const char* g : {"Pistols", "Revolvers", "SMGs", "Assault Rifles", "Rifles", "Machine Guns", "Shotguns", "Sniper Rifles"}) {
+        const std::vector<uint32_t> v = inGroup(g);
+        out.insert(out.end(), v.begin(), v.end());
+    }
+    return out;
+}
+int holdRank(uint32_t w) {
+    switch (kindOf(w)) {
+    case kLong: return 4;
+    case kHand: return 3;
+    case kMelee: return 2;
+    case kOther: return 1;
+    default: return 0;  // a throwable is never the one in hand
+    }
+}
+}  // namespace
+
+std::vector<uint32_t> npcKit(const std::string& kit) {
+    validate();
+    for (const auto& pr : kPresets)
+        if (kit == pr.name) {
+            std::vector<uint32_t> out;
+            for (uint32_t h : pr.w)
+                if (h && find(h)) out.push_back(h);
+            return out;
+        }
+    if (kit == "Random Gun") return {randomOf(anyGun())};
+    if (kit == "Gun + Sidearm") {
+        std::vector<uint32_t> longs;
+        for (const char* g : {"SMGs", "Assault Rifles", "Rifles", "Machine Guns", "Shotguns", "Sniper Rifles"}) {
+            const std::vector<uint32_t> v = inGroup(g);
+            longs.insert(longs.end(), v.begin(), v.end());
+        }
+        return {randomOf(longs), randomOf(inGroup("Pistols")), randomOf(inGroup("Melee"))};
+    }
+    if (kit == "Random Loadout") return npcKit(kPresets[std::uniform_int_distribution<size_t>(0, std::size(kPresets) - 1)(npcRng())].name);
+    return {randomOf(inGroup(kit))};  // a category: one random weapon of it
+}
+
+std::vector<std::string> npcCategories() {
+    validate();
+    return g_catNames;
+}
+
+std::vector<std::pair<std::string, uint32_t>> npcWeaponsIn(const std::string& category) {
+    validate();
+    std::vector<std::pair<std::string, uint32_t>> out;
+    for (const Weapon& w : g_all)
+        if (groupName(w.group) == category) out.emplace_back(i18n::nameHash("weapon", w.hash, w.name), w.hash);
+    return out;
+}
+
+std::string weaponName(uint32_t h) {
+    validate();
+    const Weapon* w = find(h);
+    return w ? i18n::nameHash("weapon", h, w->name) : util::fmt("0x%08X", h);
+}
+
+// Worker fiber (each give waits for the game's answer). Fit::Keep first; a refused give tries once more replacing a
+// weapon of that kind. Full ammo for each, and the best one (long gun, else handgun, else melee) goes in hand.
+int armNpc(const Ped& p, const std::vector<uint32_t>& list) {
+    validate();
+    int landed = 0, bestRank = -1;
+    uint32_t best = 0;
+    for (uint32_t w : list) {
+        if (!w || !find(w) || !game::exists(p)) continue;
+        std::string why;
+        bool ok = vspawn::giveItemRaw(p, w, kGiveCount1, kGiveReason, uint64_t(Fit::Keep), &why);
+        if (!ok) {
+            why.clear();
+            ok = vspawn::giveItemRaw(p, w, kGiveCount1, kGiveReason, uint64_t(Fit::SwapRemove), &why);
+        }
+        if (!ok) {
+            util::log("arm npc: %s (%08X) refused: %s", nameOf(w).c_str(), w, why.c_str());
+            continue;
+        }
+        for (int i = 0; i < 30 && !has(p, w); ++i) WAIT(0);
+        if (!game::exists(p)) return landed;
+        fillAmmo(p, w);
+        ++landed;
+        const int r = holdRank(w);
+        if (r > bestRank) bestRank = r, best = w;
+    }
+    if (best && game::exists(p)) WEAPON::SET_CURRENT_PED_WEAPON(p, best, TRUE, 0, FALSE, FALSE, 0);
+    util::log("arm npc: %d of %zu weapons given%s%s", landed, list.size(), best ? ", holding " : "", best ? nameOf(best).c_str() : "");
+    return landed;
+}
 
 void testImpact(int mode) {
     int keep = g_impact;
