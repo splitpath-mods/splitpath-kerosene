@@ -125,5 +125,11 @@ GTA VI Landmarks Data (CC BY 4.0)
   License: https://creativecommons.org/licenses/by/4.0/
 
 Lua 5.4.7 (MIT) - https://www.lua.org
-  Built into Kerosene.asi: the Lua Scripts page runs Kerosene\scripts\*.lua.
+  Built into splitpath-kerosene.asi: the Lua Scripts page runs splitpath-kerosene\scripts\*.lua.
   Copyright (C) 1994-2024 Lua.org, PUC-Rio.
+
+GTA VI NativeDB (CC BY 4.0) - https://github.com/modpapi/scripthook-vi
+  splitpath-kerosene\lua\natives.lua and splitpath-kerosene\lua\types\natives.lua (the Lua scripts' natives and their editor
+  annotations) are made from ScriptHook VI's GTA VI NativeDB, commit 9063e83 (nativedb/db/1794606036/
+  native_table_full.json), https://creativecommons.org/licenses/by/4.0/. Changed: turned into Lua bindings and
+  LuaLS annotations. The database is in the source at third_party/nativedb.

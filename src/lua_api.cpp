@@ -36,6 +36,7 @@ constexpr size_t kMaxThreads = 512;
 constexpr int kMaxPages = 64;
 constexpr size_t kMaxRows = 400;
 constexpr size_t kMaxBlocks = 4096;
+constexpr int kApiVersion = 2;  // util.api_version: 2 = directx, filesystem, keys, entity helpers, native_info, sandbox
 const char* const kEntityMt = "Kerosene.Entity";
 const char* const kV3Mt = "Kerosene.v3";
 
@@ -250,7 +251,8 @@ uint64_t modelArg(lua_State* L, int idx) {
 }
 
 // ---- natives -----------------------------------------------------------------------------------------------
-// Upvalues: id, argument letters, return letter, name. See tools/gen_lua_natives.py for the letters.
+// Upvalues: id, argument letters, return letters, name, confidence. See tools/gen_lua_natives.py for the letters
+// ("c4" returns 4 raw cells as a table).
 int nativeThunk(lua_State* L) {
     const uint64_t id = uint64_t(lua_tointeger(L, lua_upvalueindex(1)));
     const char* args = lua_tostring(L, lua_upvalueindex(2));
@@ -304,23 +306,41 @@ int nativeThunk(lua_State* L) {
     case 'u': { uint32_t v; memcpy(&v, r, 4); lua_pushinteger(L, v); return 1; }
     case 'b': lua_pushboolean(L, (r[0] & 0xFF) != 0); return 1;
     case 'f': { float v; memcpy(&v, r, 4); lua_pushnumber(L, v); return 1; }
+    case 'c': {  // several raw cells: a table of integers
+        const int k = std::clamp(atoi(ret + 1), 1, 16);
+        lua_createtable(L, k, 0);
+        for (int j = 0; j < k; ++j) {
+            lua_pushinteger(L, lua_Integer(r[j]));
+            lua_rawseti(L, -2, j + 1);
+        }
+        return 1;
+    }
     default: lua_pushinteger(L, lua_Integer(r[0])); return 1;
     }
 }
 
-void pushNative(lua_State* L, lua_Integer id, const char* args, const char* ret, const char* name) {
+void pushNative(lua_State* L, lua_Integer id, const char* args, const char* ret, const char* name, const char* conf) {
     lua_pushinteger(L, id);
     lua_pushstring(L, args);
     lua_pushstring(L, ret);
     lua_pushstring(L, name);
-    lua_pushcclosure(L, nativeThunk, 4);
+    lua_pushstring(L, conf);
+    lua_pushcclosure(L, nativeThunk, 5);
 }
 
-// N(NAMESPACE, "NAME", id, "args", "ret"): one line of natives.lua.
+bool retOk(const char* ret) {
+    if (ret[0] == 'c') {
+        const int k = atoi(ret + 1);
+        return k >= 1 && k <= 16;
+    }
+    return strchr("vEVuibfa", ret[0]) && !ret[1];
+}
+
+// N(NAMESPACE, "NAME", id, "args", "ret", "confidence"): one line of natives.lua.
 int k_bindInto(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const char* name = luaL_checkstring(L, 2);
-    pushNative(L, luaL_checkinteger(L, 3), luaL_checkstring(L, 4), luaL_checkstring(L, 5), name);
+    pushNative(L, luaL_checkinteger(L, 3), luaL_checkstring(L, 4), luaL_checkstring(L, 5), name, luaL_optstring(L, 6, ""));
     lua_setfield(L, 1, name);
     return 0;
 }
@@ -332,8 +352,24 @@ int u_native(lua_State* L) {
     const char* ret = luaL_optstring(L, 3, "v");
     for (const char* a = args; *a; ++a)
         if (!strchr("EVuibfa", *a)) return luaL_argerror(L, 2, "letters E V i u b f a");
-    if (!strchr("vEVuibfa", ret[0]) || ret[1]) return luaL_argerror(L, 3, "one of v E V i u b f a");
-    pushNative(L, id, args, ret, util::fmt("native 0x%016llX", (unsigned long long)id).c_str());
+    if (!retOk(ret)) return luaL_argerror(L, 3, "one of v E V i u b f a, or c1 to c16");
+    pushNative(L, id, args, ret, util::fmt("native 0x%016llX", (unsigned long long)id).c_str(), "custom");
+    return 1;
+}
+
+// util.native_info(fn): {name, id, args, ret, confidence, present} of a native function, or nil.
+int u_nativeInfo(lua_State* L) {
+    if (!lua_iscfunction(L, 1) || lua_tocfunction(L, 1) != nativeThunk) return 0;
+    lua_createtable(L, 0, 6);
+    static const char* const keys[] = {"id", "args", "ret", "name", "confidence"};
+    for (int k = 0; k < 5; ++k) {
+        lua_getupvalue(L, 1, k + 1);
+        lua_setfield(L, -2, keys[k]);
+    }
+    lua_getupvalue(L, 1, 1);
+    lua_pushboolean(L, game::nativeOk(uint64_t(lua_tointeger(L, -1))));
+    lua_remove(L, -2);
+    lua_setfield(L, -2, "present");
     return 1;
 }
 
@@ -691,6 +727,254 @@ int m_writeByte(lua_State* L) { writeAt<uint8_t>(L, uint8_t(luaL_checkinteger(L,
 int m_writeInt(lua_State* L) { writeAt<int32_t>(L, int32_t(luaL_checkinteger(L, 3))); return 0; }
 int m_writeLong(lua_State* L) { writeAt<int64_t>(L, int64_t(luaL_checkinteger(L, 3))); return 0; }
 int m_writeFloat(lua_State* L) { writeAt<float>(L, float(luaL_checknumber(L, 3))); return 0; }
+int m_writeV3(lua_State* L) { writeAt<Vector3>(L, toV3(L, 3)); return 0; }
+int m_allocInt(lua_State* L) {
+    lua_settop(L, 0);
+    lua_pushinteger(L, 8);
+    return m_alloc(L);
+}
+// read_string(addr [, offset]): the text up to its NUL (at most 64 KiB).
+int m_readString(lua_State* L) {
+    const char* p = static_cast<const char*>(addrArg(L));
+    std::string out;
+    char c = 0;
+    while (out.size() < 65536) {
+        if (!safeCopy(&c, p + out.size(), 1)) return luaL_error(L, "can't read that address");
+        if (!c) break;
+        out += c;
+    }
+    lua_pushlstring(L, out.data(), out.size());
+    return 1;
+}
+// write_string(addr, offset, text): the text and a NUL.
+int m_writeString(lua_State* L) {
+    size_t n = 0;
+    const char* t = luaL_checklstring(L, 3, &n);
+    if (!safeCopy(addrArg(L), t, n + 1)) return luaL_error(L, "can't write that address");
+    return 0;
+}
+
+// ---- entities: helpers over natives that splitpath-kerosene's own features use (so they're checked in game) ---------
+int e_isVehicle(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    lua_pushboolean(L, game::exists(e) && !game::isPed(e) && game::modelIsVehicle(game::modelOf(e)));
+    return 1;
+}
+int e_speed(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (!game::exists(e)) return 0;
+    lua_pushnumber(L, ENTITY::GET_ENTITY_SPEED(e));
+    return 1;
+}
+int e_velocity(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (!game::exists(e)) return 0;
+    pushV3(L, vh::invoke<Vector3>(0x95BE623A0D24F67Eull, e, FALSE));  // GET_ENTITY_SPEED_VECTOR, world space
+    return 1;
+}
+int e_setVelocity(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e)) ENTITY::SET_ENTITY_VELOCITY(e, toV3(L, 2));
+    return 0;
+}
+int e_setHeading(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e)) ENTITY::SET_ENTITY_HEADING(e, float(luaL_checknumber(L, 2)));
+    return 0;
+}
+int e_health(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (!game::exists(e)) return 0;
+    lua_pushinteger(L, ENTITY::GET_ENTITY_HEALTH(e));
+    return 1;
+}
+int e_setHealth(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e)) ENTITY::SET_ENTITY_HEALTH(e, int(luaL_checkinteger(L, 2)), Entity{}, FALSE, FALSE);
+    return 0;
+}
+int e_freeze(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e)) ENTITY::FREEZE_ENTITY_POSITION(e, lua_toboolean(L, 2) ? TRUE : FALSE);
+    return 0;
+}
+int e_setInvincible(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e)) ENTITY::SET_ENTITY_INVINCIBLE(e, lua_toboolean(L, 2) ? TRUE : FALSE);
+    return 0;
+}
+// apply_force(e, force [, type]): an impulse through the centre of mass (type 1, as Increased Mass uses).
+int e_applyForce(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    if (game::exists(e))
+        ENTITY::APPLY_FORCE_TO_ENTITY(e, int(luaL_optinteger(L, 3, 1)), toV3(L, 2), game::vec(0, 0, 0), 0, FALSE, TRUE, TRUE, FALSE, TRUE);
+    return 0;
+}
+
+// ---- keys: what ViceHook reports to plugins (works while the menu blocks the game's input) ---------------------
+int keyArg(lua_State* L, int idx) {
+    if (lua_type(L, idx) == LUA_TNUMBER) return int(lua_tointeger(L, idx));
+    std::string k = luaL_checkstring(L, idx);
+    for (char& c : k) c = char(toupper(static_cast<unsigned char>(c)));
+    if (k.size() == 1 && (isalnum(static_cast<unsigned char>(k[0])))) return k[0];
+    if (k.size() >= 2 && k.size() <= 3 && k[0] == 'F' && isdigit(static_cast<unsigned char>(k[1]))) {
+        const int n = atoi(k.c_str() + 1);
+        if (n >= 1 && n <= 24) return VK_F1 + n - 1;
+    }
+    if (k.size() == 4 && k.compare(0, 3, "NUM") == 0 && isdigit(static_cast<unsigned char>(k[3]))) return VK_NUMPAD0 + (k[3] - '0');
+    static const std::pair<const char*, int> names[] = {
+        {"SHIFT", VK_SHIFT}, {"CTRL", VK_CONTROL}, {"CONTROL", VK_CONTROL}, {"ALT", VK_MENU}, {"SPACE", VK_SPACE},
+        {"ENTER", VK_RETURN}, {"RETURN", VK_RETURN}, {"ESC", VK_ESCAPE}, {"ESCAPE", VK_ESCAPE}, {"TAB", VK_TAB},
+        {"BACKSPACE", VK_BACK}, {"UP", VK_UP}, {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT},
+        {"INSERT", VK_INSERT}, {"DELETE", VK_DELETE}, {"HOME", VK_HOME}, {"END", VK_END}, {"PAGEUP", VK_PRIOR},
+        {"PAGEDOWN", VK_NEXT}, {"LBUTTON", VK_LBUTTON}, {"RBUTTON", VK_RBUTTON}, {"MBUTTON", VK_MBUTTON}};
+    for (const auto& n : names)
+        if (k == n.first) return n.second;
+    return luaL_argerror(L, idx, "a virtual-key code, a letter or digit, F1-F24, NUM0-NUM9 or a key name");
+}
+bool isMouse(int vk) { return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON; }
+int u_keyDown(lua_State* L) {
+    const int vk = keyArg(L, 1);
+#ifdef _WIN32
+    if (isMouse(vk)) return lua_pushboolean(L, (GetAsyncKeyState(vk) & 0x8000) != 0), 1;
+#endif
+    lua_pushboolean(L, ui::keyDown(vk));
+    return 1;
+}
+int u_keyPressed(lua_State* L) {
+    lua_pushboolean(L, ui::keyPressed(keyArg(L, 1)));
+    return 1;
+}
+
+// ---- directx: drawing on screen, in screen fractions (0..1). Call it every frame you want it shown --------------
+uint32_t colourArg(lua_State* L, int idx, uint32_t def) {
+    if (lua_isnoneornil(L, idx)) return def;
+    if (lua_type(L, idx) == LUA_TNUMBER) return uint32_t(lua_tointeger(L, idx));
+    luaL_checktype(L, idx, LUA_TTABLE);
+    auto ch = [&](const char* key, int pos, float d) {
+        lua_getfield(L, idx, key);
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            lua_rawgeti(L, idx, pos);
+        }
+        const float v = lua_isnumber(L, -1) ? float(lua_tonumber(L, -1)) : d;
+        lua_pop(L, 1);
+        return uint32_t(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f);
+    };
+    return ch("r", 1, 1) << 24 | ch("g", 2, 1) << 16 | ch("b", 3, 1) << 8 | ch("a", 4, 1);
+}
+// draw_text(x, y, text [, align [, scale [, colour]]]): align 0 left, 1 centre, 2 right; scale 1 is the menu's text.
+int dx_text(lua_State* L) {
+    if (ui::hidden()) return 0;
+    const float x = float(luaL_checknumber(L, 1)), y = float(luaL_checknumber(L, 2));
+    const std::string t = luaL_tolstring(L, 3, nullptr);
+    lua_pop(L, 1);
+    const int align = std::clamp(int(luaL_optinteger(L, 4, 0)), 0, 2);
+    const float scale = std::clamp(float(luaL_optnumber(L, 5, 1.0)), 0.1f, 10.f);
+    ui::text(t, x, y, 0.0125f * scale, colourArg(L, 6, 0xFFFFFFFF), align);
+    return 0;
+}
+// draw_rect(x, y, w, h [, colour])
+int dx_rect(lua_State* L) {
+    if (ui::hidden()) return 0;
+    ui::rect(float(luaL_checknumber(L, 1)), float(luaL_checknumber(L, 2)), float(luaL_checknumber(L, 3)),
+             float(luaL_checknumber(L, 4)), colourArg(L, 5, 0x000000A0));
+    return 0;
+}
+// world_to_screen(pos): x, y in screen fractions, or nil when it's behind the camera.
+int dx_worldToScreen(lua_State* L) {
+    float x = 0, y = 0;
+    if (!game::worldToScreen(toV3(L, 1), &x, &y)) return 0;
+    lua_pushnumber(L, x);
+    lua_pushnumber(L, y);
+    return 2;
+}
+int dx_aspect(lua_State* L) {
+    lua_pushnumber(L, ui::winAspect());
+    return 1;
+}
+
+// ---- filesystem: only inside the splitpath-kerosene folder (unless settings.ini has lua_unrestricted=1) -----------
+bool g_unrestricted = false;
+std::wstring baseDir() { return util::dataDir(); }
+// A script's path: relative ones are inside scripts\. Raises an error for one outside the splitpath-kerosene folder.
+std::wstring safePath(lua_State* L, int idx) {
+    std::wstring p = util::toWide(luaL_checkstring(L, idx));
+    for (wchar_t& c : p)
+        if (c == L'/') c = L'\\';
+    const bool absolute = (p.size() > 1 && p[1] == L':') || (!p.empty() && p[0] == L'\\');
+    if (!absolute) p = scriptsDir() + p;
+    wchar_t full[MAX_PATH * 2];
+    const DWORD n = GetFullPathNameW(p.c_str(), DWORD(std::size(full)), full, nullptr);
+    if (!n || n >= std::size(full)) luaL_error(L, "bad path");
+    std::wstring f(full, n);
+    if (g_unrestricted) return f;
+    const std::wstring base = baseDir();
+    const std::wstring root = base.substr(0, base.size() - 1);  // without the trailing backslash
+    if (_wcsicmp(f.c_str(), root.c_str()) != 0 && _wcsnicmp(f.c_str(), base.c_str(), base.size()) != 0)
+        luaL_error(L, "%s is outside the splitpath-kerosene folder (scripts can only use files in it)", util::toUtf8(f).c_str());
+    return f;
+}
+int k_safePath(lua_State* L) {
+    lua_pushstring(L, util::toUtf8(safePath(L, 1)).c_str());
+    return 1;
+}
+int fs_scriptsDir(lua_State* L) {
+    lua_pushstring(L, util::toUtf8(scriptsDir()).c_str());
+    return 1;
+}
+int fs_storeDir(lua_State* L) {
+    const std::wstring d = scriptsDir() + L"store\\";
+    CreateDirectoryW(d.c_str(), nullptr);
+    lua_pushstring(L, util::toUtf8(d).c_str());
+    return 1;
+}
+int fs_resourcesDir(lua_State* L) {
+    const std::wstring d = scriptsDir() + L"resources\\";
+    CreateDirectoryW(d.c_str(), nullptr);
+    lua_pushstring(L, util::toUtf8(d).c_str());
+    return 1;
+}
+int fs_exists(lua_State* L) {
+    lua_pushboolean(L, GetFileAttributesW(safePath(L, 1).c_str()) != INVALID_FILE_ATTRIBUTES);
+    return 1;
+}
+int fs_isDir(lua_State* L) {
+    const DWORD a = GetFileAttributesW(safePath(L, 1).c_str());
+    lua_pushboolean(L, a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY));
+    return 1;
+}
+// mkdirs(path): the folder and any missing parents.
+int fs_mkdirs(lua_State* L) {
+    const std::wstring p = safePath(L, 1);
+    for (size_t i = 3; i <= p.size(); ++i)
+        if (i == p.size() || p[i] == L'\\') CreateDirectoryW(p.substr(0, i).c_str(), nullptr);
+    const DWORD a = GetFileAttributesW(p.c_str());
+    lua_pushboolean(L, a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY));
+    return 1;
+}
+// list_files(dir): full paths of what's in it (files and folders), sorted.
+int fs_listFiles(lua_State* L) {
+    std::wstring d = safePath(L, 1);
+    if (!d.empty() && d.back() != L'\\') d += L'\\';
+    std::vector<std::string> names;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((d + L"*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L".."))
+                names.push_back(util::toUtf8(d + fd.cFileName));
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(names.begin(), names.end());
+    lua_createtable(L, int(names.size()), 0);
+    for (size_t i = 0; i < names.size(); ++i) {
+        lua_pushstring(L, names[i].c_str());
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
 
 // ---- menu --------------------------------------------------------------------------------------------------
 // A reference is (page + 1) << 16 | (row + 1); row 0 is the page itself (menu.my_root()).
@@ -1117,6 +1401,51 @@ end
 
 print = util.log
 os.exit = nil
+
+-- Sandbox: files only inside the splitpath-kerosene folder (a relative path is inside scripts\), no programs, no
+-- native libraries, no precompiled chunks. settings.ini lua_unrestricted=1 turns it off.
+if not K.unrestricted then
+    local sp = K.safe_path
+    local open, lines, input, output = io.open, io.lines, io.input, io.output
+    io.open = function(path, mode) return open(sp(path), mode) end
+    io.lines = function(path, ...) if path == nil then return lines() end return lines(sp(path), ...) end
+    io.input = function(f) if type(f) == "string" then f = sp(f) end return input(f) end
+    io.output = function(f) if type(f) == "string" then f = sp(f) end return output(f) end
+    io.popen = nil
+    local remove, rename = os.remove, os.rename
+    os.remove = function(path) return remove(sp(path)) end
+    os.rename = function(a, b) return rename(sp(a), sp(b)) end
+    os.execute, os.tmpname = nil, nil
+    local lf, ld = loadfile, load
+    loadfile = function(path, mode, ...)
+        if select("#", ...) > 0 then return lf(sp(path), "t", ...) end
+        return lf(sp(path), "t")
+    end
+    dofile = function(path) return assert(loadfile(path))() end
+    load = function(chunk, name, mode, ...)
+        if select("#", ...) > 0 then return ld(chunk, name, "t", ...) end
+        return ld(chunk, name, "t")
+    end
+    package.loadlib = nil
+    package.cpath = ""
+    package.searchers[4], package.searchers[3] = nil, nil
+end
+
+-- filesystem.read / write: a whole file at once (inside the splitpath-kerosene folder).
+function filesystem.read(path)
+    local f, err = io.open(path, "rb")
+    if not f then return nil, err end
+    local text = f:read("a")
+    f:close()
+    return text
+end
+function filesystem.write(path, text)
+    local f, err = io.open(path, "wb")
+    if not f then return false, err end
+    f:write(text)
+    f:close()
+    return true
+end
 )LUA";
 
 void reg(lua_State* L, const char* table, const luaL_Reg* fns) {
@@ -1146,6 +1475,11 @@ int entityStr(lua_State* L) {
 lua_State* makeState(Script& s) {
     lua_State* L = luaL_newstate();
     if (!L) return nullptr;
+    {
+        util::Ini settings;
+        settings.load(util::dataDir() + L"settings.ini");
+        g_unrestricted = settings.geti("lua_unrestricted", 0) != 0;
+    }
     *static_cast<Script**>(lua_getextraspace(L)) = &s;
     static const luaL_Reg libs[] = {{LUA_GNAME, luaopen_base}, {LUA_LOADLIBNAME, luaopen_package}, {LUA_COLIBNAME, luaopen_coroutine},
                                     {LUA_TABLIBNAME, luaopen_table}, {LUA_IOLIBNAME, luaopen_io}, {LUA_OSLIBNAME, luaopen_os},
@@ -1180,7 +1514,9 @@ lua_State* makeState(Script& s) {
                                        {"stop_script", u_stopScript}, {"create_thread", u_createThread},
                                        {"require_natives", u_requireNatives}, {"native", u_native}, {"ground_z", u_groundZ},
                                        {"script_name", u_scriptName}, {"models", u_models}, {"is_ped_model", u_isPedModel},
-                                       {"is_vehicle_model", u_isVehicleModel}, {"waypoint", u_waypoint}, {nullptr, nullptr}};
+                                       {"is_vehicle_model", u_isVehicleModel}, {"waypoint", u_waypoint},
+                                       {"native_info", u_nativeInfo}, {"is_key_down", u_keyDown},
+                                       {"is_key_just_pressed", u_keyPressed}, {nullptr, nullptr}};
     static const luaL_Reg menuFns[] = {{"my_root", mn_root}, {"list", mn_list}, {"action", mn_action}, {"toggle", mn_toggle},
                                        {"slider", mn_slider}, {"slider_float", mn_sliderFloat}, {"list_select", mn_listSelect},
                                        {"text_input", mn_textInput}, {"divider", mn_divider}, {"readonly", mn_readonly},
@@ -1193,16 +1529,35 @@ lua_State* makeState(Script& s) {
                                          {"get_model", e_model}, {"delete", e_delete}, {"teleport", e_teleport},
                                          {"get_all_vehicles_as_handles", e_nearbyVehicles}, {"get_all_peds_as_handles", e_nearbyPeds},
                                          {"nearby_vehicles", e_nearbyVehicles}, {"nearby_peds", e_nearbyPeds},
-                                         {"set_no_longer_needed", e_noLongerNeeded}, {nullptr, nullptr}};
+                                         {"set_no_longer_needed", e_noLongerNeeded}, {"is_vehicle", e_isVehicle},
+                                         {"get_speed", e_speed}, {"get_velocity", e_velocity}, {"set_velocity", e_setVelocity},
+                                         {"set_heading", e_setHeading}, {"get_health", e_health}, {"set_health", e_setHealth},
+                                         {"freeze", e_freeze}, {"set_invincible", e_setInvincible},
+                                         {"apply_force", e_applyForce}, {nullptr, nullptr}};
     static const luaL_Reg memoryFns[] = {{"alloc", m_alloc}, {"free", m_free}, {"read_byte", m_readByte}, {"read_int", m_readInt},
                                          {"read_long", m_readLong}, {"read_float", m_readFloat}, {"read_entity", m_readEntity},
                                          {"read_vector3", m_readV3}, {"write_byte", m_writeByte}, {"write_int", m_writeInt},
-                                         {"write_long", m_writeLong}, {"write_float", m_writeFloat}, {nullptr, nullptr}};
+                                         {"write_long", m_writeLong}, {"write_float", m_writeFloat},
+                                         {"write_vector3", m_writeV3}, {"alloc_int", m_allocInt}, {"read_string", m_readString},
+                                         {"write_string", m_writeString}, {nullptr, nullptr}};
+    static const luaL_Reg directxFns[] = {{"draw_text", dx_text}, {"draw_rect", dx_rect}, {"world_to_screen", dx_worldToScreen},
+                                          {"aspect_ratio", dx_aspect}, {nullptr, nullptr}};
+    static const luaL_Reg fsFns[] = {{"scripts_dir", fs_scriptsDir}, {"store_dir", fs_storeDir}, {"resources_dir", fs_resourcesDir},
+                                     {"exists", fs_exists}, {"is_dir", fs_isDir}, {"mkdirs", fs_mkdirs}, {"mkdir", fs_mkdirs},
+                                     {"list_files", fs_listFiles}, {nullptr, nullptr}};
     reg(L, "util", utilFns);
     reg(L, "menu", menuFns);
     reg(L, "players", playerFns);
     reg(L, "entities", entityFns);
     reg(L, "memory", memoryFns);
+    reg(L, "directx", directxFns);
+    reg(L, "filesystem", fsFns);
+    lua_getglobal(L, "util");
+    lua_pushinteger(L, kApiVersion);
+    lua_setfield(L, -2, "api_version");
+    lua_pushstring(L, KEROSENE_NAME " " KEROSENE_VERSION_STRING);
+    lua_setfield(L, -2, "version");
+    lua_pop(L, 1);
 
     // The prelude gets the private core (_K is never a global).
     if (luaL_loadbuffer(L, kPrelude, strlen(kPrelude), "=prelude") != LUA_OK) {
@@ -1212,8 +1567,10 @@ lua_State* makeState(Script& s) {
     }
     lua_newtable(L);
     static const luaL_Reg core[] = {{"job", k_job}, {"spawn_ped", k_spawnPed}, {"spawn_vehicle", k_spawnVehicle},
-                                    {"arm_ped", k_armPed}, {nullptr, nullptr}};
+                                    {"arm_ped", k_armPed}, {"safe_path", k_safePath}, {nullptr, nullptr}};
     luaL_setfuncs(L, core, 0);
+    lua_pushboolean(L, g_unrestricted);
+    lua_setfield(L, -2, "unrestricted");
     luaL_newmetatable(L, kV3Mt);
     lua_setfield(L, -2, "v3mt");
     if (lua_pcall(L, 1, 0, 0) != LUA_OK) {

@@ -61,8 +61,11 @@ end)
 
 ## Natives
 
-`util.require_natives()` loads `splitpath-kerosene\lua\natives.lua`: all 6,829 natives from the SDK's `natives.h`, by namespace
-(`TASK.TASK_ENTER_VEHICLE(ped, car, -1, -1, 2.0, 9)`). How values cross over:
+`util.require_natives()` loads `splitpath-kerosene\lua\natives.lua`: all 6,829 natives of the game, by namespace
+(`TASK.TASK_ENTER_VEHICLE(ped, car, -1, -1, 2.0, 9)`). They come from the newest GTA VI NativeDB of ScriptHook VI
+(CC BY 4.0, `third_party/nativedb`), which names 2,258 of them: 205 more than the ViceHook SDK's `natives.h`. A native
+that was renamed keeps its old `_0x<id>` name too, so older scripts still work (`VEHICLE._0xE0EF4FFB6A7C23C7` and
+its new name are the same function). How values cross over:
 
 | In `natives.h` | In Lua |
 |---|---|
@@ -72,15 +75,18 @@ end)
 | `int`, `Hash` | an integer. A `Hash` argument can be a string, which is hashed with `util.joaat` |
 | `float` | a number |
 | `Any` | an integer (a raw cell). A string is passed as a pointer to its text, and a `memory.alloc` block as its address |
+| several cells (6 natives) | a table of integers, one per cell |
 
-Most names come from code layout and have not been checked in game. The comment above each native in `natives.h` says
-how sure its name is. A native that isn't in the running game raises an error instead of being called, and one that
+Most names come from code layout and have not been checked in game. `util.native_info(fn)` says how sure a name is:
+`util.native_info(ENTITY.GET_ENTITY_SPEED)` is `{name, id, args, ret, confidence, present}`, where `confidence` is
+`verified-*` (checked in game), `corroborated` or `inferred-*` (named from code layout), `guide`, `scout-high` or
+`vi-natives` (a third-party name, unchecked) or `unnamed`, and `present` says whether the running game has it. A native that isn't in the running game raises an error instead of being called, and one that
 crashes raises an error instead of taking the game down. Arguments that are missing count as `0`.
 
 `util.native(id, args, ret)` binds a native that `natives.lua` doesn't have. `args` holds one letter per argument and
 `ret` one letter for the result: `E` entity, `V` vector, `i` int, `u` Hash, `b` BOOL, `f` float, `a` Any, and `v` (no
-result). For example, `local f = util.native(0x6C660BB25792A0F9, "Eb", "V")` binds the native with that id. After
-SDK updates, run `python tools/gen_lua_natives.py` to remake `natives.lua`.
+result), or `c1` to `c16` for that many raw cells. For example, `local f = util.native(0x6C660BB25792A0F9, "Eb", "V")` binds the native with that id. After
+NativeDB updates, put the new `native_table_full.json` in `third_party/nativedb` and run `python tools/gen_lua_natives.py`.
 
 ## API
 
@@ -127,6 +133,8 @@ compatibility and ignored, because splitpath-kerosene has no command box. A row'
 | `util.waypoint()` | The map waypoint as a `v3`, or `nil` |
 | `util.current_time_millis()`, `util.seconds()` | |
 | `util.script_name()` | |
+| `util.is_key_down(key)`, `util.is_key_just_pressed(key)` | A key held now, or pressed this frame. `key` is a virtual-key code, a letter or digit (`"K"`), `"F1"`-`"F24"`, `"NUM0"`-`"NUM9"`, or a name: `SHIFT`, `CTRL`, `ALT`, `SPACE`, `ENTER`, `ESC`, `TAB`, `BACKSPACE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `INSERT`, `DELETE`, `HOME`, `END`, `PAGEUP`, `PAGEDOWN`, `LBUTTON`, `RBUTTON`, `MBUTTON` |
+| `util.api_version`, `util.version` | `2` for this API (directx, filesystem, keys, entity helpers, `native_info`, the sandbox), and `"splitpath-kerosene <version>"`. Check `util.api_version` to need a newer API |
 
 ### players and entities
 
@@ -145,6 +153,14 @@ A model can be a name from `splitpath-kerosene\peds.txt` or `vehicles.txt` (`"sa
 | `entities.get_model(e)` | The 64-bit key |
 | `entities.get_user_vehicle_as_handle()` | The vehicle you're using, or `nil` |
 | `entities.nearby_vehicles(radius, max)`, `entities.nearby_peds(radius, max)` | Around you, not counting yours or you. `get_all_vehicles_as_handles()` and `get_all_peds_as_handles()` are the same with 150 m |
+| `entities.is_vehicle(e)` | |
+| `entities.get_speed(e)`, `entities.get_velocity(e)`, `entities.set_velocity(e, v)` | m/s; the velocity is a world-space `v3` |
+| `entities.set_heading(e, heading)` | Radians, like `get_heading` |
+| `entities.get_health(e)`, `entities.set_health(e, health)` | |
+| `entities.freeze(e, on)`, `entities.set_invincible(e, on)` | |
+| `entities.apply_force(e, force [, type])` | An impulse through its centre of mass (type 1 unless given), the push Increased Mass uses |
+
+These helpers use natives that splitpath-kerosene's own features call, so they are the safe way to do those things.
 
 ### v3
 
@@ -155,20 +171,82 @@ vector in place. The rest are `magnitude`, `distance`, `distance2d`, `dot` and `
 ### memory
 
 These are buffers for natives that write their answer through a pointer. `memory.alloc(size)` returns an address, and
-`memory.free(addr)` frees it. When the script stops, its blocks are freed. The read functions are `read_byte`,
-`read_int`, `read_long`, `read_float`, `read_entity` and `read_vector3`, each taking `(addr [, offset])`. The write
-functions are `write_byte`, `write_int`, `write_long` and `write_float`, each taking `(addr, offset, value)`. A bad
-address raises an error.
+`memory.free(addr)` frees it. When the script stops, its blocks are freed. `memory.alloc_int()` is an 8-byte block. The read functions are `read_byte`,
+`read_int`, `read_long`, `read_float`, `read_entity`, `read_vector3` and `read_string` (up to its NUL), each taking
+`(addr [, offset])`. The write functions are `write_byte`, `write_int`, `write_long`, `write_float`, `write_vector3` and
+`write_string` (adds a NUL), each taking `(addr, offset, value)`. A bad address raises an error.
+
+### directx
+
+Drawing on screen, in screen fractions: `0, 0` is the top left and `1, 1` the bottom right. Something drawn shows for
+one frame, so draw it every frame you want it shown (in a tick handler or a `toggle_loop`). Nothing is drawn in clean
+recording mode.
+
+| Function | |
+|---|---|
+| `directx.draw_text(x, y, text [, align [, scale [, colour]]])` | `align` `0` left, `1` centre, `2` right; `scale` `1` is the menu's text size |
+| `directx.draw_rect(x, y, w, h [, colour])` | |
+| `directx.world_to_screen(pos)` | `x, y` of a world position, or `nil` when it's behind the camera |
+| `directx.aspect_ratio()` | Width / height, for drawing squares |
+
+A colour is `{r = 1, g = 0.5, b = 0, a = 1}` (0 to 1, or `{1, 0.5, 0, 1}`), or an integer `0xRRGGBBAA`. Text is white
+and a rectangle translucent black unless you give one.
+
+```lua
+util.create_tick_handler(function()
+    local car = entities.get_user_vehicle_as_handle()
+    if car then
+        directx.draw_rect(0.40, 0.90, 0.20, 0.04, {0, 0, 0, 0.6})
+        directx.draw_text(0.50, 0.92, string.format("%.0f km/h", entities.get_speed(car) * 3.6), 1, 1.4)
+    end
+end)
+```
+
+### filesystem
+
+Files inside the `splitpath-kerosene` folder. A relative path is inside `scripts\`.
+
+| Function | |
+|---|---|
+| `filesystem.scripts_dir()`, `filesystem.store_dir()`, `filesystem.resources_dir()` | `scripts\`, `scripts\store\` (a script's saved data) and `scripts\resources\` (images, data files), with the trailing backslash |
+| `filesystem.exists(path)`, `filesystem.is_dir(path)` | |
+| `filesystem.mkdirs(path)` (or `mkdir`) | The folder and any missing parents |
+| `filesystem.list_files(dir)` | Full paths of what's in it, sorted |
+| `filesystem.read(path)`, `filesystem.write(path, text)` | A whole file at once; `nil` / `false` and the reason if it fails |
 
 ### Standard libraries
 
-`string`, `table`, `math`, `utf8`, `coroutine`, `io`, `os` (without `os.exit`) and `require`. `require` looks in
+`string`, `table`, `math`, `utf8`, `coroutine`, `io`, `os` and `require`. `require` looks in
 `splitpath-kerosene\lua\` and `splitpath-kerosene\scripts\lib\`. Coroutines of your own work, but `util.yield` inside one yields to it, not
 to splitpath-kerosene.
+
+**The sandbox.** A script you download can't touch the rest of your PC:
+- `io.open`, `io.lines`, `io.input`, `io.output`, `os.remove`, `os.rename`, `loadfile` and `dofile` only reach files inside
+  the `splitpath-kerosene` folder (a relative path is inside `scripts\`); anything else is an error.
+- `io.popen`, `os.execute`, `os.exit` and `os.tmpname` are gone, and so are native modules (`package.loadlib`, the C
+  searchers of `require`).
+- `load` and `loadfile` only take source text, never precompiled chunks.
+
+`os.time`, `os.clock`, `os.date` and `os.getenv` still work. If you trust every script you run and need more, add
+`lua_unrestricted=1` to `splitpath-kerosene\settings.ini` and reload: the sandbox is off for scripts started after that.
+
+## Writing scripts in an editor
+
+`splitpath-kerosene\lua\types\` has annotations for [LuaLS](https://luals.github.io/) (the Lua extension for VS Code and
+other editors): `api.lua` for this API and `natives.lua` for every native, with argument types and how sure each name
+is. They give autocomplete and type hints; the game never loads them. In VS Code, add the folder to
+`Lua.workspace.library` in your settings:
+
+```json
+"Lua.workspace.library": ["C:\\path\\to\\mods\\splitpath-kerosene\\lua\\types"]
+```
 
 ## For splitpath-kerosene developers
 
 - `src/lua_api.cpp` holds the whole layer: script states, the coroutine scheduler, native binding and the API.
 - Lua 5.4.7 is in `third_party/lua`, unchanged. `build.bat` compiles it as C++ (`/TP`), so a Lua error unwinds through
   splitpath-kerosene's code like an exception.
-- `tools/gen_lua_natives.py` makes `data/lua/natives.lua` from `sdk/vicehook/inc/natives.h`.
+- `tools/gen_lua_natives.py` makes `data/lua/natives.lua` and `data/lua/types/natives.lua` from the NativeDB in
+  `third_party/nativedb`, with aliases for names that changed since the SDK's `natives.h`.
+- `data/lua/types/api.lua` is written by hand: keep it in step with the API, and raise `kApiVersion` in
+  `lua_api.cpp` when the API grows.

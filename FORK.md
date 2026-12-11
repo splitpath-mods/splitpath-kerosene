@@ -12,7 +12,7 @@ upstream.
 
 | Feature | Where in the menu | Code |
 |---|---|---|
-| **Lua Scripts**: runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and a Stand-style API (menus, natives, entities, coroutines). | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
+| **Lua Scripts**: runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and a Stand-style API (menus, natives, entities, coroutines, on-screen drawing, keys, files), sandboxed to the mod's folder, with all 6,829 natives from the newest NativeDB and editor annotations. | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
 | **Vehicle Theft** (example script): a group of NPCs spawn nearby and steal the nearest vehicle. Each one walks up, finds it locked, smashes the window and sets off the alarm, then hotwires it and drives off. | Lua Scripts > vehicle_theft | `data/scripts/vehicle_theft.lua` |
 | **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, spawned or saved peds hired as bodyguards, and animations on your guards. | Main menu > Bodyguards & Peds (Simple Trainer) | `src/bodyguards.cpp`, `src/peds.cpp`, `src/animations.cpp` |
 | **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Bodyguards & Peds > Duel | `src/duel.cpp` |
