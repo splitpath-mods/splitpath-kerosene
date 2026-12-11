@@ -1,5 +1,7 @@
 # Kerosene v0.10.2-alpha
 
+> **splitpath-mods fork.** It adds Lua scripts, a Bodyguards & Peds page, Duel, Police Traffic and Increased Mass on top of upstream. See [FORK.md](FORK.md). Everything below is upstream's README.
+
 <p align="center">
   <img src="https://github.com/user-attachments/assets/eb4a60bf-39e7-4843-a749-6da4acd803c0" alt="Kerosene.gg" width="55%">
 </p>
