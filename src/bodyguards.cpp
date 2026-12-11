@@ -22,6 +22,8 @@
 #include "core.h"
 #include "engine.h"
 
+#include <random>
+
 namespace bodyguards {
 namespace {
 using engine::Handle;
@@ -83,6 +85,13 @@ const Preset kPresets[] = {
     {"Female Security", {"s_f_x_aa_privatesecurityhighend_00", "s_f_x_di_privatesecurity_00", "s_f_x_aa_securityguard_00"}},
 };
 const char* const kHealthNames[] = {"Normal", "Tough (2x)", "Tank (4x)", "Invincible"};
+// Guard Type entries after the presets: any human ped at random, or one model you name.
+constexpr int kPresetCount = int(sizeof(kPresets) / sizeof(kPresets[0]));
+constexpr int kTypeRandom = kPresetCount, kTypeCustom = kPresetCount + 1;
+uint64_t g_customKey = 0;
+std::string g_customName;
+int g_trainerModel = 0;       // Bodyguards & Peds (Simple Trainer): 0 the Guard Type, 1 random ped, 2 custom model
+bool g_randomWeapon = false;  // Bodyguards & Peds (Simple Trainer): a random weapon kit per ped
 // Formation slots around the leader: x right, y forward (metres).
 const float kSlots[kMax][2] = {{-1.4f, -1.2f}, {1.4f, -1.2f}, {-2.4f, -2.6f}, {2.4f, -2.6f}, {0.f, -3.0f}, {-3.4f, -0.2f}, {3.4f, -0.2f}};
 Vec3 slotOffset(int slot) { return Vec3{kSlots[slot % kMax][0], kSlots[slot % kMax][1], 0.f}; }
@@ -170,6 +179,76 @@ Vec3 slotPos(const Handle& around, int slot) {
 
 int maxHealth() { return g_health == 2 ? 800 : g_health == 1 ? 400 : 200; }
 
+std::mt19937& rng() {
+    static std::mt19937 r{std::random_device{}()};
+    return r;
+}
+int randomIndex(int n) { return n <= 1 ? 0 : std::uniform_int_distribution<int>(0, n - 1)(rng()); }
+
+// The Weapons list: the weapon kits, then Unarmed; Random Weapons (Simple Trainer page) picks a kit per ped. -1: none.
+int weaponFor() {
+    const int n = pd::weaponSetCount();
+    if (g_randomWeapon && n > 0) return randomIndex(n);
+    if (g_weapon >= 0 && g_weapon < n) return g_weapon;
+    return -1;
+}
+
+// A random human from the game's ped list: no animals, no police (they can't be guards), not the player models.
+// Models not checked yet are asked of the game; spawn() still checks the ped it made is human.
+uint64_t randomHuman(std::string* name) {
+    const std::vector<models::Model>& all = models::list(models::PEDS);
+    std::vector<size_t> pool;
+    pool.reserve(all.size());
+    for (size_t i = 0; i < all.size(); ++i) {
+        const models::Model& m = all[i];
+        if (!m.key || m.state < 0) continue;
+        const std::string c = util::lower(m.category);
+        if (c.rfind("animals", 0) == 0 || c.rfind("police", 0) == 0 || c.rfind("player", 0) == 0) continue;
+        pool.push_back(i);
+    }
+    while (!pool.empty()) {
+        const size_t at = size_t(randomIndex(int(pool.size())));
+        const models::Model& m = all[pool[at]];
+        pool[at] = pool.back();
+        pool.pop_back();
+        if (m.state == 0 && !engine::assets::isPedModel(m.key)) continue;
+        *name = models::prettyName(m.name);
+        return m.key;
+    }
+    return 0;
+}
+
+// A random road car for drivers and attacking drivers.
+uint64_t randomCar(std::string* name) {
+    static const char* const kRoad[] = {"coupes", "suvs", "muscle", "sports", "super", "off-road"};
+    const std::vector<models::Model>& all = models::list(models::VEHICLES);
+    std::vector<size_t> pool;
+    for (size_t i = 0; i < all.size(); ++i) {
+        const models::Model& m = all[i];
+        if (!m.key || m.state < 0) continue;
+        const std::string c = util::lower(m.category);
+        for (const char* r : kRoad)
+            if (c.rfind(r, 0) == 0) { pool.push_back(i); break; }
+    }
+    while (!pool.empty()) {
+        const size_t at = size_t(randomIndex(int(pool.size())));
+        const models::Model& m = all[pool[at]];
+        pool[at] = pool.back();
+        pool.pop_back();
+        if (m.state == 0 && !engine::assets::isVehicleModel(m.key)) continue;
+        *name = models::prettyName(m.name);
+        return m.key;
+    }
+    return 0;
+}
+
+// "0x..." is a 64-bit key, anything else a model name.
+uint64_t keyFromText(const std::string& typed) {
+    const std::string s = util::trim(typed);
+    if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) return strtoull(s.c_str() + 2, nullptr, 16);
+    return s.empty() ? 0 : util::modelKey(s);
+}
+
 // No fear. They ignore the game's fear and shock events and run only our tasks: follow, or fight;
 // the watchdog spots threats for them.
 void harden(const Handle& p) {
@@ -223,7 +302,10 @@ void enlist(const Handle& p, bool arm) {
     // A ped created into gunfire is already fleeing by the time we get the handle. Drop that task
     // before the watchdog gives them a real one, or the first thing they do is run.
     pd::clearTasks(p, true);
-    if (arm && g_weapon < pd::weaponSetCount()) pd::giveWeaponSet(p, g_weapon);
+    if (arm) {
+        const int w = weaponFor();
+        if (w >= 0) pd::giveWeaponSet(p, w);
+    }
 }
 
 void applyHealth() {
@@ -248,6 +330,24 @@ uint64_t presetModel(int preset, int n, std::string* name) {
         return key;
     }
     return 0;
+}
+
+// The model for the n-th ped of a Guard Type: a preset's variants in turn, a random human, or the custom model.
+uint64_t pickModel(int type, int n, std::string* name, uint64_t customKey, const std::string& customName) {
+    if (type >= 0 && type < kPresetCount) return presetModel(type, n, name);
+    if (type == kTypeRandom) return randomHuman(name);
+    *name = customName;
+    return customKey;
+}
+// The Simple Trainer page's Bodyguard Model as a Guard Type index.
+int trainerType() { return g_trainerModel == 1 ? kTypeRandom : g_trainerModel == 2 ? kTypeCustom : g_preset; }
+
+void bringGuards();
+
+std::string typeLabel(int type) {
+    if (type >= 0 && type < kPresetCount) return kPresets[type].label;
+    if (type == kTypeRandom) return "random ped";
+    return g_customName.empty() ? std::string("custom model") : g_customName;
 }
 
 int freeSeat(const Handle& v) {
@@ -704,24 +804,31 @@ void think(double now) {
     if (sentAway) save();
 }
 
-void spawn(int n) {
+// type: a Guard Type index (a preset, kTypeRandom or kTypeCustom); -1: the one picked in the menu.
+void spawn(int n, int type = -1) {
     const int room = kMax - int(g_guards.size()) - g_pending;
     if (room <= 0) return util::notify(g_pending ? "Still hiring: wait a moment" : "You already have %d bodyguards (the most)", kMax);
+    const int preset = type >= 0 ? type : g_preset;
+    if (preset == kTypeCustom && !g_customKey) return util::notify("Pick a model with Custom Model... first");
     n = std::min(n, room);
     g_pending += n;
-    const int preset = g_preset;
-    jobs::post(n == 1 ? "Spawning a bodyguard" : "Spawning bodyguards", [n, preset] {
+    const uint64_t customKey = g_customKey;
+    const std::string customName = g_customName, label = typeLabel(preset);
+    const bool queued = jobs::post(n == 1 ? "Spawning a bodyguard" : "Spawning bodyguards", [n, preset, customKey, customName, label] {
         int made = 0, police = 0;
         for (int i = 0; i < n; ++i) {
             --g_pending;
             if (int(g_guards.size()) >= kMax) continue;
             std::string name;
-            const uint64_t key = presetModel(preset, int(g_guards.size()), &name);
+            const uint64_t key = pickModel(preset, int(g_guards.size()), &name, customKey, customName);
             if (!key) {
                 g_pending -= n - i - 1;
-                return util::notify("This game build rejects the %s models", kPresets[preset].label);
+                return util::notify("No usable model for %s in this game build", label.c_str());
             }
-            engine::assets::loadModel(key, 6000);
+            if (!engine::assets::loadModel(key, 6000)) {
+                util::log("bodyguards: model %s (%016llX) did not load", name.c_str(), (unsigned long long)key);
+                continue;
+            }
             const Handle m = wd::player();
             const Handle veh = wd::playerVehicle();
             const int slot = int(g_guards.size());
@@ -731,6 +838,11 @@ void spawn(int n) {
             engine::assets::releaseModel(key);
             if (!ok || !ent::exists(p)) {
                 util::log("bodyguards: couldn't create %s", name.c_str());
+                continue;
+            }
+            if (!pd::isHuman(p)) {  // an animal, or a list entry in the wrong category
+                util::log("bodyguards: %s (%016llX) is not a human ped: not hired", name.c_str(), (unsigned long long)key);
+                ent::remove(p);
                 continue;
             }
             const uint32_t wasSide = pd::side(p), wasHome = pd::homeSide(p);
@@ -751,14 +863,345 @@ void spawn(int n) {
             ++made;
         }
         save();
-        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", kPresets[preset].label);
+        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", label.c_str());
         if (made == 0) return util::notify("Couldn't spawn bodyguards (ViceHook.log)");
         util::notify(made == 1 ? "Bodyguard ready (%d with you)" : "%d bodyguards ready", made == 1 ? alive() : made);
     });
+    if (!queued) g_pending -= n;
+}
+
+// ---- drivers: a guard at the wheel of its own car -----------------------------------------------------------------
+// Follow You: it drives after your vehicle (or after you on foot). Drive You: it waits; get in as a passenger and it
+// drives you to the map waypoint (Auto-Drive), or cruises when there is none. Not formation guards: the watchdog
+// above never seats, unseats or regroups them.
+struct Driver {
+    Handle ped, car;
+    std::string name;
+    double deadAt = 0, nextTask = 0;
+    int doing = 0;  // 0 nothing yet, 1 cruising, 2 to the waypoint, 3 arrived, 4 following you
+    Handle followed;
+    Vec3 wp;
+    float speed = 0;
+    uint32_t style = 0;
+};
+std::vector<Driver> g_drivers;
+constexpr int kMaxDrivers = 3;
+int g_pendingDrivers = 0;
+int g_driverMode = 0;  // 0 Follow You, 1 Drive You
+bool g_autoDrive = true;
+int g_driveSpeed = 60;  // km/h
+int g_driveStyle = 0;
+const char* const kDriveStyleNames[] = {"Normal", "Rushed", "Avoid Traffic", "Ignore Lights"};
+const uint32_t kDriveStyles[] = {786603u, 1074528293u, 786468u, 2883621u};  // the game's driving-style flags
+constexpr int kDriveStyleCount = int(sizeof(kDriveStyles) / sizeof(kDriveStyles[0]));
+uint64_t g_carKey = 0;  // 0: a random road car
+std::string g_carName;
+bool g_driveWarned = false;
+
+// Removes the ped and, unless you are sitting in it, its car.
+void dropRide(Handle ped, Handle car) {
+    if (ent::exists(ped)) ent::remove(ped);
+    if (ent::exists(car) && wd::playerVehicle() != car) ent::remove(car);
+}
+
+// A guard-like ped: kept, on your side, hard to scare, armed. No group: the group's follow would pull it out of its car.
+void enlistDriver(const Handle& p) {
+    ent::keep(p);
+    makeOurs(p, pd::side(wd::player()));
+    harden(p);
+    ent::setHealth(p, maxHealth());
+    brace(p);
+    const int w = weaponFor();
+    if (w >= 0) pd::giveWeaponSet(p, w);
+}
+
+// On the worker: a car `back` metres behind you (or beside you on foot) with a ped of `pedKey` at the wheel.
+bool makeRide(uint64_t pedKey, uint64_t carKey, float back, Handle* ped, Handle* car, std::string* why) {
+    if (!engine::assets::loadModel(carKey, 8000)) return *why = "the car model did not load", false;
+    const Handle m = wd::player(), mine = wd::playerVehicle();
+    const Handle around = mine.valid() ? mine : m;
+    Vec3 at = mine.valid() || back > 0.f ? ent::offset(around, 0.f, -std::max(back, 9.f), 0.f) : ent::offset(around, 4.f, 2.f, 0.f);
+    float z;
+    if (wd::groundZ(at, &z) && std::fabs(z - at.z) < 4.f) at.z = z;
+    const bool carOk = engine::assets::createVehicle(carKey, at, ent::heading(around), car);
+    engine::assets::releaseModel(carKey);
+    if (!carOk || !ent::exists(*car)) return *why = "the car could not be created", false;
+    ent::keep(*car);
+    if (!engine::assets::loadModel(pedKey, 6000)) {
+        dropRide(Handle{}, *car);
+        return *why = "the ped model did not load", false;
+    }
+    const bool pedOk = engine::assets::createPed(pedKey, ent::offset(*car, -2.5f, 0.f, 0.f), ent::heading(*car), ped);
+    engine::assets::releaseModel(pedKey);
+    if (!pedOk || !ent::exists(*ped)) {
+        dropRide(Handle{}, *car);
+        return *why = "the ped could not be created", false;
+    }
+    if (!pd::isHuman(*ped) || pd::side(*ped) == copSide() || pd::homeSide(*ped) == copSide()) {
+        dropRide(*ped, *car);
+        return *why = "that model can't drive for you (an animal or police)", false;
+    }
+    ent::keep(*ped);
+    if (!pd::putInVehicle(*ped, *car, -1)) {
+        dropRide(*ped, *car);
+        return *why = "the ped could not be seated at the wheel", false;
+    }
+    return true;
+}
+
+void spawnDriver() {
+    if (int(g_drivers.size()) + g_pendingDrivers >= kMaxDrivers) return util::notify("You already have %d drivers", kMaxDrivers);
+    const int type = trainerType();
+    if (type == kTypeCustom && !g_customKey) return util::notify("Pick a model with Custom Model... first");
+    ++g_pendingDrivers;
+    const uint64_t customKey = g_customKey, carKey = g_carKey;
+    const std::string customName = g_customName, carName = g_carName;
+    const bool queued = jobs::post("Spawning a driver", [type, customKey, customName, carKey, carName] {
+        --g_pendingDrivers;
+        std::string carNm = carName, pedNm, why;
+        const uint64_t ck = carKey ? carKey : randomCar(&carNm);
+        const uint64_t pk = pickModel(type, int(g_drivers.size()), &pedNm, customKey, customName);
+        if (!ck || !pk) return util::notify(!ck ? "No car model to use" : "No usable ped model for %s", typeLabel(type).c_str());
+        Handle p, car;
+        if (!makeRide(pk, ck, 0.f, &p, &car, &why)) {
+            util::log("bodyguards: driver %s in %s: %s", pedNm.c_str(), carNm.c_str(), why.c_str());
+            return util::notify("Couldn't spawn the driver: %s", why.c_str());
+        }
+        enlistDriver(p);
+        Driver d;
+        d.ped = p;
+        d.car = car;
+        d.name = pedNm + " (" + carNm + ")";
+        g_drivers.push_back(d);
+        g_dirty = true;
+        util::log("bodyguards: driver %s ready", d.name.c_str());
+        util::notify(g_driverMode == 0 ? "%s will follow you" : "%s is waiting: get in as a passenger", d.name.c_str());
+    });
+    if (!queued) --g_pendingDrivers;
+}
+
+void dismissDrivers() {
+    for (Driver& d : g_drivers) dropRide(d.ped, d.car);
+    g_drivers.clear();
+    g_dirty = true;
+}
+
+void unsupportedDriving() {
+    if (g_driveWarned) return;
+    g_driveWarned = true;
+    util::notify("This game build has no driving task for that: the driver stays put");
+}
+
+void driveTick(double now) {
+    const Handle m = wd::player();
+    const Handle mine = wd::playerVehicle();
+    const float speed = float(g_driveSpeed) / 3.6f;
+    const uint32_t style = kDriveStyles[(g_driveStyle >= 0 && g_driveStyle < kDriveStyleCount) ? g_driveStyle : 0];
+    for (size_t i = 0; i < g_drivers.size();) {
+        Driver& d = g_drivers[i];
+        if (ent::exists(d.ped) && d.deadAt == 0 && ent::isDead(d.ped)) {
+            d.deadAt = now;
+            util::notify("Your driver is down");
+        }
+        if (!ent::exists(d.ped) || (d.deadAt != 0 && now - d.deadAt > 10.0)) {
+            dropRide(d.ped, d.car);
+            g_drivers.erase(g_drivers.begin() + long(i));
+            g_dirty = true;
+            continue;
+        }
+        ++i;
+        if (d.deadAt != 0) continue;
+        brace(d.ped);
+        if (!ent::exists(d.car) || pd::vehicleUsing(d.ped) != d.car) continue;  // out of its car: leave it be
+        if (d.speed != speed || d.style != style) {  // a setting changed: hand out the task again
+            d.speed = speed;
+            d.style = style;
+            d.doing = 0;
+        }
+        const bool youInside = mine == d.car;
+        if (youInside || g_driverMode == 1) {
+            if (!youInside) {  // Drive You: wait for you
+                if (d.doing != 0) pd::clearTasks(d.ped, false);
+                d.doing = 0;
+                continue;
+            }
+            Vec3 wp;
+            if (g_autoDrive && wd::waypoint(&wp)) {
+                const bool moved = d.doing < 2 || d.doing == 4 || engine::dist2d(wp, d.wp) > 5.f;
+                if (moved) {
+                    d.wp = wp;
+                    if (pd::driveTo(d.ped, d.car, wp, speed, style)) d.doing = 2;
+                    else unsupportedDriving();
+                } else if (d.doing == 2 && engine::dist2d(ent::position(d.car), wp) < 15.f) {
+                    pd::clearTasks(d.ped, false);
+                    d.doing = 3;
+                    util::notify("Arrived");
+                }
+            } else if (d.doing != 1) {
+                if (pd::driveWander(d.ped, d.car, speed, style)) d.doing = 1;
+                else unsupportedDriving();
+            }
+            continue;
+        }
+        // Follow You: after your vehicle, or after you on foot. Refreshed now and then in case the game dropped it.
+        const Handle target = mine.valid() ? mine : m;
+        if (d.doing != 4 || target != d.followed || now >= d.nextTask) {
+            if (pd::driveAfter(d.ped, d.car, target, mine.valid(), speed, style)) {
+                d.doing = 4;
+                d.followed = target;
+                d.nextTask = now + 15.0;
+            } else {
+                unsupportedDriving();
+            }
+        }
+    }
+}
+
+// ---- attackers: armed peds (on foot or driving) that come for you ------------------------------------------------
+struct Attacker {
+    Handle ped, car;
+    double deadAt = 0, nextTask = 0;
+};
+std::vector<Attacker> g_attackers;
+constexpr int kMaxAttackers = 12;
+int g_pendingAttackers = 0;
+int g_attackDist = 6;  // metres behind you
+
+const cb::Style& attackStyle() {
+    static const cb::Style s = [] {
+        using F = cb::Flag;
+        cb::Style st;
+        st.ability = cb::Ability::Professional;
+        st.movement = cb::Movement::WillAdvance;
+        st.range = cb::Range::Medium;
+        st.targetLoss = cb::TargetLoss::NeverLoseTarget;
+        st.on = {F::AlwaysFight, F::CanChaseTargetOnFoot, F::CanFightArmedPedsWhenNotArmed, F::DisableFleeFromCombat,
+                 F::UseVehicle, F::DoDrivebys};
+        st.off = {F::AlwaysFlee, F::CanBeOverwhelmed, F::FleeWhilstInVehicle, F::FleeIfVehicleDamaged};
+        return st;
+    }();
+    return s;
+}
+
+void arming(const Handle& p) {
+    ent::keep(p);
+    pd::ignoreEvents(p);
+    cb::apply(p, attackStyle());
+    ent::setHealth(p, 200);
+    const int w = weaponFor();
+    pd::giveWeaponSet(p, w >= 0 ? w : 0);  // an attacker is never unarmed
+    pd::fight(p, wd::player());
+}
+
+void spawnAttacker(bool driving) {
+    if (int(g_attackers.size()) + g_pendingAttackers >= kMaxAttackers)
+        return util::notify("That's %d attackers: Remove Attackers first", kMaxAttackers);
+    ++g_pendingAttackers;
+    const float back = float(g_attackDist);
+    const uint64_t carKey = g_carKey;
+    const bool queued = jobs::post(driving ? "Spawning an attacking driver" : "Spawning an attacker", [driving, back, carKey] {
+        --g_pendingAttackers;
+        std::string pedNm, carNm, why;
+        const uint64_t pk = randomHuman(&pedNm);
+        if (!pk) return util::notify("No ped model to use");
+        Attacker a;
+        if (driving) {
+            const uint64_t ck = carKey ? carKey : randomCar(&carNm);
+            if (!ck) return util::notify("No car model to use");
+            if (!makeRide(pk, ck, back + 6.f, &a.ped, &a.car, &why)) return util::notify("Couldn't spawn the attacker: %s", why.c_str());
+        } else {
+            if (!engine::assets::loadModel(pk, 6000)) return util::notify("Couldn't load %s", pedNm.c_str());
+            const Handle m = wd::player();
+            Vec3 at = ent::offset(m, 0.f, -back, 0.f);
+            float z;
+            if (wd::groundZ(at, &z) && std::fabs(z - at.z) < 4.f) at.z = z;
+            const bool ok = engine::assets::createPed(pk, at, ent::heading(m), &a.ped);
+            engine::assets::releaseModel(pk);
+            if (!ok || !ent::exists(a.ped)) return util::notify("Couldn't spawn the attacker");
+            if (!pd::isHuman(a.ped)) {
+                ent::remove(a.ped);
+                return util::notify("Couldn't spawn the attacker: %s is not a person", pedNm.c_str());
+            }
+        }
+        arming(a.ped);
+        a.nextTask = util::now() + 3.0;
+        g_attackers.push_back(a);
+        util::log("bodyguards: attacker %s%s%s, %.0f m behind you", pedNm.c_str(), driving ? " in " : "", carNm.c_str(), back);
+        util::notify(driving ? "An attacker is driving at you" : "An attacker is behind you");
+    });
+    if (!queued) --g_pendingAttackers;
+}
+
+void removeAttackers() {
+    for (Attacker& a : g_attackers) dropRide(a.ped, a.car);
+    g_attackers.clear();
+}
+
+void attackTick(double now) {
+    const Handle m = wd::player();
+    for (size_t i = 0; i < g_attackers.size();) {
+        Attacker& a = g_attackers[i];
+        if (ent::exists(a.ped) && a.deadAt == 0 && ent::isDead(a.ped)) a.deadAt = now;
+        if (!ent::exists(a.ped) || (a.deadAt != 0 && now - a.deadAt > 20.0)) {
+            dropRide(a.ped, a.car);
+            g_attackers.erase(g_attackers.begin() + long(i));
+            continue;
+        }
+        ++i;
+        if (a.deadAt != 0 || now < a.nextTask || !ent::exists(m)) continue;
+        a.nextTask = now + 3.0;
+        if (!pd::inCombatWith(a.ped, m)) pd::fight(a.ped, m);
+    }
+}
+double g_nextSide = 0;
+
+void bringGuards() {
+    const Handle me = wd::player();
+    int slot = 0;
+    for (Guard& g : g_guards) {
+        if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
+        if (pd::vehicleUsing(g.ped).valid()) { ++slot; continue; }
+        ent::teleport(g.ped, slotPos(me, slot++));
+        ent::setHeading(g.ped, ent::heading(me));
+    }
 }
 }  // namespace
 
-bool isBodyguard(const engine::Handle& e) { return isGuard(e); }
+bool isBodyguard(const engine::Handle& e) {
+    if (isGuard(e)) return true;
+    for (const Driver& d : g_drivers)
+        if (d.ped == e) return true;
+    return false;
+}
+
+bool recruit(const engine::Handle& t, std::string* why) {
+    const auto fail = [why](const char* w) {
+        if (why) *why = w;
+        return false;
+    };
+    if (int(g_guards.size()) + g_pending >= kMax) return fail("the squad is full");
+    if (!ent::isPed(t) || pd::isPlayer(t)) return fail("that is not a ped you can hire");
+    if (isBodyguard(t)) return fail("that's already one of your bodyguards");
+    if (pd::side(t) == copSide() || pd::homeSide(t) == copSide())
+        return fail("police can't be bodyguards: the game turns them on you when you're wanted");
+    Guard g;
+    g.ped = t;
+    g.name = models::prettyName(peds::nameOf(ent::model(t)));
+    pd::clearTasks(t, false);
+    enlist(t, true);
+    g_guards.push_back(g);
+    // Someone you (or your guards) were fighting: the squad stops, it's one of you now.
+    g_foes.erase(std::remove_if(g_foes.begin(), g_foes.end(), [&](const Foe& f) { return f.ped == t; }), g_foes.end());
+    save();
+    return true;
+}
+
+std::vector<engine::Handle> list() {
+    std::vector<Handle> out;
+    for (const Guard& g : g_guards)
+        if (g.deadAt == 0 && ent::exists(g.ped) && !ent::isDead(g.ped)) out.push_back(g.ped);
+    return out;
+}
 
 void labTrace(bool on) {
     g_trace = on;
@@ -772,6 +1215,7 @@ void dismissAll() {
     }
     g_guards.clear();
     g_foes.clear();
+    dismissDrivers();
     save();
 }
 
@@ -815,8 +1259,10 @@ int buildMenu() {
     weaponsL.push_back("Unarmed");
 
     ui::get(id).rebuild = [presets, weaponsL, health](ui::Menu& m) {
+        if (g_preset < 0 || g_preset >= kPresetCount) g_preset = 0;
         m.list("Guard Type", &g_preset, presets, "Who you hire. Mixed outfits where the game has more than one. No police: in this game they turn on you when you're wanted.")
-            .list("Weapons", &g_weapon, weaponsL, "The game's weapon loadout each new guard carries.")
+            .list("Weapons", &g_weapon, weaponsL, "What each new guard carries: a built-in loadout, Random Loadout, Gun + Sidearm, a random "
+                  "gun, or one random weapon of a category. Bodyguards & Peds (Simple Trainer) > Random Weapons overrides this.")
             .list("Toughness", &g_health, health, "Health of every guard, applied to the ones you have too.", [] { applyHealth(); })
             .integer("Squad Size", &g_count, 1, kMax, 1, "%d", "How many Spawn Squad hires.")
             .action("Spawn Squad", "Hire the squad above. They spawn in formation around you, or in your vehicle's free seats.",
@@ -824,22 +1270,11 @@ int buildMenu() {
             .val([] { return util::fmt("%d / %d", alive(), kMax); })
             .action("Spawn One Bodyguard", "Hire a single guard.", [] { spawn(1); })
             .action("Recruit Aimed Ped", "Aim at any ped (not police), open the menu and press this (within 20 s): it joins you as a bodyguard.", [] {
-                if (int(g_guards.size()) + g_pending >= kMax) return util::notify("You already have %d bodyguards", kMax);
                 const Handle t = wd::recentAimedPed(20.0);
                 if (!ent::isPed(t) || pd::isPlayer(t)) return util::notify("Aim at a ped first, then press this");
-                if (isGuard(t)) return util::notify("That's already one of your bodyguards");
-                Guard g;
-                g.ped = t;
-                g.name = models::prettyName(peds::nameOf(ent::model(t)));
-                if (pd::side(t) == copSide() || pd::homeSide(t) == copSide())
-                    return util::notify("Police can't be bodyguards: the game turns them on you when you're wanted");
-                pd::clearTasks(t, false);
-                enlist(t, true);
-                g_guards.push_back(g);
-                // Someone you (or your guards) were fighting: the squad stops, it's one of you now.
-                g_foes.erase(std::remove_if(g_foes.begin(), g_foes.end(), [&](const Foe& f) { return f.ped == t; }), g_foes.end());
-                save();
-                util::notify("%s works for you now", g.name.c_str());
+                std::string why;
+                if (!recruit(t, &why)) return util::notify("Can't hire them: %s", why.c_str());
+                util::notify("%s works for you now", models::prettyName(peds::nameOf(ent::model(t))).c_str());
             })
             // ---- orders ----
             .action("Attack Aimed Target", "Aim at a ped, open the menu and press this (within 20 s): every guard goes for it until it's dead.", [] {
@@ -874,16 +1309,7 @@ int buildMenu() {
                 }
                 ui::refresh();
             }).exp()
-            .action("Bring Guards to Me", "Move every guard into formation around you.", [] {
-                const Handle me = wd::player();
-                int slot = 0;
-                for (Guard& g : g_guards) {
-                    if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
-                    if (pd::vehicleUsing(g.ped).valid()) { ++slot; continue; }
-                    ent::teleport(g.ped, slotPos(me, slot++));
-                    ent::setHeading(g.ped, ent::heading(me));
-                }
-            })
+            .action("Bring Guards to Me", "Move every guard into formation around you.", [] { bringGuards(); })
             .action("Dismiss All", "Send every bodyguard away (they're removed).", [] {
                 const size_t n = g_guards.size();
                 dismissAll();
@@ -909,6 +1335,81 @@ int buildMenu() {
     return id;
 }
 
+// The rows of Bodyguards & Peds (Simple Trainer) that belong to this page's squad: who to hire, random weapons,
+// drivers and attackers. The page itself is built in peds.cpp.
+void trainerRows(ui::Menu& m) {
+    static const std::vector<std::string> modelOpts = {"Guard Type (Bodyguards page)", "Random Ped", "Custom Model"};
+    static const std::vector<std::string> driverModes = {"Follow You", "Drive You"};
+    static const std::vector<std::string> styles(kDriveStyleNames, kDriveStyleNames + kDriveStyleCount);
+    m.list("Bodyguard Model", &g_trainerModel, modelOpts, "Who Spawn Bodyguard and Spawn Driver hire: the Bodyguards page's Guard "
+           "Type, any person from the game's ped list (different every time), or the Custom Model below. Never police.")
+        .action("Custom Model...", "Type a ped model name (or a 0x key) for Custom Model.", [] {
+            ui::textInput("Ped model name or 0x key:", g_customName, [](const std::string& typed) {
+                const uint64_t key = keyFromText(typed);
+                if (!key) return;
+                g_customKey = key;
+                g_customName = util::trim(typed);
+                g_trainerModel = 2;
+                ui::refresh();
+            });
+        })
+        .val([] { return g_customName.empty() ? std::string("-") : g_customName; })
+        .toggle("Random Weapons", &g_randomWeapon, "Every new bodyguard, driver and attacker gets a random weapon kit instead of "
+                "the Bodyguards page's Weapons.")
+        .action("Spawn Bodyguard", "Hire one guard of the Bodyguard Model above (armed and toughened as on the Bodyguards page).",
+                [] { spawn(1, trainerType()); })
+        .val([] { return util::fmt("%d / %d", alive(), kMax); })
+        .action("Spawn Random Bodyguard", "Hire one guard of a random ped model, whatever Bodyguard Model says.", [] { spawn(1, kTypeRandom); })
+        .action("Teleport Bodyguards to Me", "Move every guard into formation around you.", [] { bringGuards(); })
+        // ---- drivers ----
+        .list("Driver Mode", &g_driverMode, driverModes,
+              "Follow You: the driver follows your vehicle (or you on foot) in its own car. Drive You: it waits; get in "
+              "as a passenger and it drives you (to the waypoint with Auto-Drive, else it cruises).",
+              [] { for (Driver& d : g_drivers) d.doing = d.doing == 0 ? 0 : -1; })
+        .toggle("Auto-Drive to Waypoint", &g_autoDrive, "Drive You: head for the map waypoint when there is one, and stop there.")
+        .integer("Driving Speed", &g_driveSpeed, 20, 250, 10, "%d km/h", "Cruising speed of your drivers.")
+        .list("Driving Style", &g_driveStyle, styles, "How your drivers handle traffic and lights.")
+        .action("Driver's Car...", "Type a vehicle model name (or a 0x key) for drivers and attacking drivers; leave it empty for "
+                "a random road car.", [] {
+            ui::textInput("Vehicle model name (empty: random):", g_carName, [](const std::string& typed) {
+                g_carKey = keyFromText(typed);
+                g_carName = g_carKey ? util::trim(typed) : std::string();
+                ui::refresh();
+            });
+        })
+        .val([] { return g_carName.empty() ? i18n::tr("Random") : g_carName; })
+        .action("Spawn Driver", "A guard of the Bodyguard Model in a car of its own, next to you (behind you if you're driving).",
+                [] { spawnDriver(); })
+        .val([] { return util::fmt("%d / %d", int(g_drivers.size()), kMaxDrivers); })
+        .exp()
+        .action("Dismiss Drivers", "Remove your drivers and their cars (not the one you sit in).", [] {
+            const size_t n = g_drivers.size();
+            dismissDrivers();
+            util::notify(n ? "Drivers dismissed" : "You have no drivers");
+        })
+        // ---- attackers ----
+        .integer("Attack Distance", &g_attackDist, 3, 60, 1, "%d m", "How far behind you attackers appear.")
+        .action("Spawn Attacking Ped", "An armed stranger appears behind you and comes for you (your guards fight back).",
+                [] { spawnAttacker(false); })
+        .action("Spawn Attacking Driver", "An armed stranger in a car (Driver's Car, else a random one) behind you, who comes for you.",
+                [] { spawnAttacker(true); })
+        .exp()
+        .action("Remove Attackers", "Remove every attacker this page made, and their cars.", [] {
+            const size_t n = g_attackers.size();
+            removeAttackers();
+            util::notify(n ? "Attackers removed" : "No attackers");
+        })
+        .val([] { return g_attackers.empty() ? std::string() : util::fmt("%d", int(g_attackers.size())); });
+    for (const Driver& d : g_drivers) {
+        if (!ent::exists(d.ped)) continue;
+        const Handle p = d.ped;
+        m.info(util::fmt("Driver: %s", d.name.c_str()), "One of your drivers: health and distance.", [p] {
+            if (!ent::exists(p) || ent::isDead(p)) return i18n::tr("Down");
+            return util::fmt("HP %d  %.0f m", ent::health(p), engine::dist(ent::position(p), ent::position(wd::player())));
+        });
+    }
+}
+
 void tick(double now) {
     if (!g_loaded) {
         if (!wd::player().valid()) return;
@@ -917,6 +1418,11 @@ void tick(double now) {
     if (g_dirty) {
         g_dirty = false;
         if (ui::isOpen()) ui::refresh();
+    }
+    if ((!g_drivers.empty() || !g_attackers.empty()) && now >= g_nextSide) {
+        g_nextSide = now + 1.0;
+        driveTick(now);
+        attackTick(now);
     }
     if (g_guards.empty()) return;
     if (now < g_nextThink) return;

@@ -211,6 +211,27 @@ bool inGroup(H p, H g) { return PED::IS_PED_GROUP_MEMBER(E(p), E(g), FALSE) != F
 void joinGroup(H p, H g) { PED::SET_PED_AS_GROUP_MEMBER(E(p), E(g)); }
 void leaveGroup(H p) { PED::REMOVE_PED_FROM_GROUP(E(p)); }
 void setGroupTeleport(H p, H g, bool allowed) { PED::SET_PED_CAN_TELEPORT_TO_GROUP_LEADER(E(p), E(g), allowed ? TRUE : FALSE); }
+// Driving tasks, arguments in the order GTA V's take them (the shapes in natives.h match). Not yet checked in game.
+bool driveTo(H p, H v, Vec3 at, float speed, uint32_t style) {
+    if (!game::nativeOk(0x9A6288581D5D55D0ull)) return false;  // TASK_VEHICLE_DRIVE_TO_COORD
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(E(p), E(v), toVector3(at), speed, 0, 0, int(style), 12.f, -1.f);
+    return true;
+}
+bool driveWander(H p, H v, float speed, uint32_t style) {
+    if (!game::nativeOk(0x62CC82FFB7FEBD6Aull)) return false;  // TASK_VEHICLE_DRIVE_WANDER
+    TASK::TASK_VEHICLE_DRIVE_WANDER(E(p), E(v), speed, style, FALSE);
+    return true;
+}
+bool driveAfter(H p, H v, H target, bool targetIsVehicle, float speed, uint32_t style) {
+    if (targetIsVehicle) {
+        if (!game::nativeOk(0xA0CFDBFFF0591B48ull)) return false;  // TASK_VEHICLE_ESCORT: -1 = behind
+        TASK::TASK_VEHICLE_ESCORT(E(p), E(v), E(target), -1, speed, style, 8.f);
+        return true;
+    }
+    if (!game::nativeOk(0xF9D91C4903ABA560ull)) return false;  // TASK_VEHICLE_FOLLOW
+    TASK::TASK_VEHICLE_FOLLOW(E(p), E(v), E(target), speed, style, 8, FALSE);
+    return true;
+}
 }  // namespace ped
 
 // ---- vehicle ---------------------------------------------------------------------------------
@@ -271,6 +292,14 @@ bool createPed(uint64_t key, Vec3 at, float heading, H* out) {
     *out = Hd(p);
     return ok;
 }
+bool createVehicle(uint64_t key, Vec3 at, float heading, H* out) {
+    Vehicle v;
+    const bool ok = game::createVehicle(key, toVector3(at), heading, &v);
+    *out = Hd(v);
+    return ok;
+}
+bool isVehicleModel(uint64_t key) { return game::modelIsVehicle(key); }
+bool isPedModel(uint64_t key) { return game::modelIsPed(key); }
 }  // namespace assets
 
 // ---- combat ----------------------------------------------------------------------------------

@@ -765,6 +765,11 @@ int buildOptions() {
         })
         .toggle("Infinite Fuel", &vfuel::infinite(), "The vehicle you're in never runs out of fuel: its tank is kept full "
                 "(any vehicle you get into while this is on). Off: it burns fuel again from where it is.")
+        .toggle("Increased Mass", &vmass::on(), "Menyoo's ramming mode: while you're moving, your vehicle can't break, is "
+                "repaired when damaged, is glued to the road and the driver is belted in; every vehicle it touches is "
+                "shoved away with your speed x 3.5 each frame, and you keep your speed. Off: everything goes back.")
+        .list("Mass Strength", &vmass::strength(), vmass::strengthNames(), "How hard Increased Mass shoves what you hit. "
+              "Menyoo (x1) is the original's force.")
         .toggle("Indestructible", &g_god, "Your vehicle can't be damaged and its tyres can't burst.", [] {
             Vehicle v = game::vehicle();
             if (!g_god && v.valid()) {
@@ -821,6 +826,7 @@ void tick(double now) {
     vnokey::tick(now);
     vfuel::tick(now);
     vcustom::tick(now);
+    vmass::tick(now);
     // A vehicle that sinks through the ground in its first second is put back where it was made, once.
     for (size_t i = 0; i < g_watch.size();) {
         Watch& w = g_watch[i];

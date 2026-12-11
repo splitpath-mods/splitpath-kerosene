@@ -182,8 +182,8 @@ int buildMenu() {
             game::teleport(game::mover(), game::offset(g_sel, 0.f, -2.0f, 0.f));
         })
         // ---- weapons ----
-        .list("Weapon Set", &g_weaponSet, sets, "Which of the game's weapon sets to hand over.")
-        .action("Give Weapons", "Give the selected ped the weapon set above (replaces what it carries).", [] {
+        .list("Weapon Set", &g_weaponSet, sets, "Which weapon kit to hand over: a built-in loadout, Random Loadout, Gun + Sidearm, a random gun, or one random weapon of a category.")
+        .action("Give Weapons", "Give the selected ped the weapon kit above (added to what it carries; armed a moment later).", [] {
             if (!needSel()) return;
             game::giveWeaponSet(g_sel, g_weaponSet);
             util::notify("Gave the %s set", game::kWeaponSetNames[g_weaponSet]);

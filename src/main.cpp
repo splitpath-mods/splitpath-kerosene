@@ -28,6 +28,7 @@ void buildMenus() {
     const int animsM = anims::buildMenu();
     const int npcM = npc::buildMenu();
     const int guardsM = bodyguards::buildMenu();
+    const int trainerM = peds::buildTrainer();
     const int creator = freecam::buildMenu();
     const int locs = locations::buildMenu();
     const int marks = bookmarks::buildMenu();
@@ -36,6 +37,7 @@ void buildMenus() {
     const int timeM = world::buildTime();
     const int mission = world::buildMission();
     const int addonsM = addons::buildMenu();
+    const int luaM = luaapi::buildMenu();
     const int settingsM = settingsm::buildMenu();
 
     ui::get(creator).link("Saved Locations", marks, "Your named X, Y, Z bookmarks.");
@@ -50,6 +52,8 @@ void buildMenus() {
         .link("Peds", pedM, "Spawn any ped beside you, or become one. Story, police, gangs, animals and the rest.")
         .link("NPC Inspector", npcM, "Director mode: scan, select, marker, command nearby peds, and dress them from the whole wardrobe.")
         .link("Bodyguards", guardsM, "Armed guards that follow you, ride with you and fight anyone who comes for you.")
+        .link("Bodyguards & Peds (Simple Trainer)", trainerM, "Random and custom bodyguards, random weapons, drivers that follow "
+              "you or drive you, attackers, Duel, spawned and saved peds as bodyguards, animations on your guards.")
         .link("Creator & Freecam", creator, "Ghost Observer, detached freecam, saved locations.")
         .link("Locations", locs, "Teleport to 1,400+ named places: search, nearest, by region or category, interiors.")
         .link("Teleport & Bookmarks", marks, "Waypoint, coordinates and your saved spots.")
@@ -58,6 +62,7 @@ void buildMenus() {
         .link("Time & Weather", timeM, "Slow motion, time-of-day scrubber, every weather type of the game, rain, wind and snow.")
         .link("Mission", mission, "Force a mission fail.")
         .link("Addons", addonsM, "Pages added by other plugins that use Kerosene's addon API.")
+        .link("Lua Scripts", luaM, "Run your own .lua scripts from mods\\Kerosene\\scripts: menus, natives, spawning, all in story mode.")
         .link("Menu Settings", settingsM, "Position, colours, themes, language (English or Simplified Chinese), hotkeys, clean recording mode, diagnostics.");
 }
 
@@ -137,6 +142,7 @@ void uiMain() {
             lab::tick(now);
             bodyshape::tick(now);
             addons::tick(now, dt);
+            luaapi::tick(now);
             npc::drawHud();
             freecam::drawHud();
             noclip::drawHud();

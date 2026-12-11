@@ -119,3 +119,7 @@ GTA VI Landmarks Data (CC BY 4.0)
   Used for: the positions in Kerosene\locations.txt.
   Changes: reformatted for Kerosene, regions and categories added, only places with a position kept.
   License: https://creativecommons.org/licenses/by/4.0/
+
+Lua 5.4.7 (MIT) - https://www.lua.org
+  Built into Kerosene.asi: the Lua Scripts page runs Kerosene\scripts\*.lua.
+  Copyright (C) 1994-2024 Lua.org, PUC-Rio.

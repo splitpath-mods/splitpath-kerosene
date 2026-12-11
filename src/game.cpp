@@ -899,15 +899,23 @@ bool worldToScreen(Vector3 w, float* sx, float* sy) {
 }
 
 // ---- weapons -------------------------------------------------------------------------------------
-// The game's cheat loadouts through the synchronous collection native (ViceMenu, tested in game
-// 2026-11-30; ScriptHook VI runs 47 and 50). A collection replaces what the ped carries.
-const char* const kWeaponSetNames[] = {"Basic", "Gunslinger", "Heavy", "Stealth"};
-const int kWeaponSetCount = 4;
-static const char* const kWeaponSets[] = {"LOADOUT_CHEAT_BASIC_WEAPONS", "LOADOUT_CHEAT_GUNSLINGER_WEAPONS",
-                                          "LOADOUT_CHEAT_HEAVY_WEAPONS", "LOADOUT_CHEAT_STEALTH_WEAPONS"};
+// Weapon kits for NPCs. The game's cheat loadouts through the collection native (_GIVE_WEAPON_COLLECTION_TO_PED) left
+// spawned NPCs unarmed (reported 2026-12-11), so a kit is resolved by weapons::npcKit and given one weapon at a time
+// through the game's inventory give (weapons::armNpc), on the worker fiber: callable from either fiber, the ped is
+// armed a moment later. The names are what menus show; weapons::npcKit understands each one.
+const char* const kWeaponSetNames[] = {"Assault", "Close Quarters", "Marksman", "Heavy", "Random Loadout", "Gun + Sidearm",
+                                       "Random Gun", "Pistols", "Revolvers", "SMGs", "Assault Rifles", "Rifles",
+                                       "Machine Guns", "Shotguns", "Sniper Rifles", "Heavy & Launchers", "Throwables",
+                                       "Melee"};
+const int kWeaponSetCount = int(sizeof(kWeaponSetNames) / sizeof(kWeaponSetNames[0]));
 void giveWeaponSet(const Ped& p, int index) {
     if (!exists(p) || index < 0 || index >= kWeaponSetCount) return;
-    WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED(p, util::joaat(kWeaponSets[index]), util::joaat("loadout"));
+    const Ped ped = p;
+    jobs::post("Arming a ped", [ped, index] {
+        if (!exists(ped)) return;
+        if (!weapons::armNpc(ped, weapons::npcKit(kWeaponSetNames[index])))
+            util::log("weapon kit %s: nothing could be given", kWeaponSetNames[index]);
+    });
 }
 
 }  // namespace game

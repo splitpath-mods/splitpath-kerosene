@@ -142,6 +142,11 @@ bool inGroup(Handle p, Handle group);
 void joinGroup(Handle p, Handle group);
 void leaveGroup(Handle p);
 void setGroupTeleport(Handle p, Handle group, bool allowed);  // the game's "pop to the leader"
+// Driving, for a ped at the wheel of `vehicle`. speed in m/s, style: the game's driving-style flags. Each returns
+// false (and does nothing) when the running build has no such task.
+bool driveTo(Handle p, Handle vehicle, Vec3 at, float speed, uint32_t style);
+bool driveWander(Handle p, Handle vehicle, float speed, uint32_t style);
+bool driveAfter(Handle p, Handle vehicle, Handle target, bool targetIsVehicle, float speed, uint32_t style);
 }  // namespace ped
 
 namespace vehicle {
@@ -172,6 +177,9 @@ namespace assets {
 bool loadModel(uint64_t key, int timeoutMs);        // worker
 void releaseModel(uint64_t key);
 bool createPed(uint64_t key, Vec3 at, float heading, Handle* out);  // worker
+bool createVehicle(uint64_t key, Vec3 at, float heading, Handle* out);  // worker
+bool isVehicleModel(uint64_t key);
+bool isPedModel(uint64_t key);
 }  // namespace assets
 
 // ---- combat settings -------------------------------------------------------------------------

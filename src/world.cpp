@@ -284,6 +284,7 @@ void reset() {
 
 int buildWorld() {
     int id = ui::create("World", "world");
+    const int policeMenu = police::buildMenu();
     ui::get(id)
         .list("Clear Radius", &g_clearR, names(kClearNames), "How far around you Clear Area and Keep Area Clear reach.")
         .list("Clear What", &g_clearWhat, names(kClearWhatNames),
@@ -322,6 +323,9 @@ int buildWorld() {
                 "No ambient police are created (patrols). Police sent after a wanted level still come.",
                 [] { PED::SET_CREATE_RANDOM_COPS(g_noCops ? FALSE : TRUE); })
         .exp()
+        .link("Police Traffic", policeMenu,
+              "More patrol cars among ordinary traffic: raises the traffic the game itself creates while it is on "
+              "(the police share of it is the game's own).")
         .list("Gravity", &g_gravity, names(kGravity), "World gravity level. Turn Everything Off sets it back to Normal.",
               [] { MISC::SET_GRAVITY_LEVEL(g_gravity); })
         .exp()
@@ -411,6 +415,7 @@ void tick(double now) {
         PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[g_peds]);
         PED::_SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[g_peds]);  // as gta6master holds it too
     }
+    police::tick(now);
     if (g_flee) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(me);
     static double s_nextCops = 0;  // a switch, not a per-frame native: held every 0.75 s in case a script turns it back
     if (g_noCops && now >= s_nextCops) { s_nextCops = now + 0.75; PED::SET_CREATE_RANDOM_COPS(FALSE); }

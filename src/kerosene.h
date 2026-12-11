@@ -247,6 +247,14 @@ bool refuel(const Vehicle& v);
 bool& infinite();                      // Vehicle Options > Infinite Fuel
 void tick(double now);
 }  // namespace vfuel
+// Increased mass (mass.cpp): Menyoo's "Increased Mass" for the vehicle you are driving. UI fiber only.
+namespace vmass {
+bool supported();
+bool& on();          // Vehicle Options > Increased Mass
+int& strength();     // Vehicle Options > Mass Strength (index; 1 = Menyoo's)
+std::vector<std::string> strengthNames();
+void tick(double now);
+}  // namespace vmass
 namespace vehicles {
 int buildSpawner();
 int buildOptions();
@@ -266,7 +274,25 @@ void playAs(const Ped& ped);       // Play as this NPC (a job): says why not, or
 bool isLookSaved(uint64_t model, int index);     // Saved Character Looks (0.10.1, woxa99's pull request #20)
 void toggleSavedLook(uint64_t model, int index); // star or unstar look `index` of a model (saved_character_looks.ini)
 Ped clothingCandidate();                         // Select Nearest Ped: the person you face within 10 m, else the nearest within 40 m
+Ped lastSpawned();                               // the Ped Spawner's last ped, if it is still in the world
+int buildTrainer();                              // Bodyguards & Peds (Simple Trainer): the page, with Duel linked from it
 }  // namespace peds
+// Lua scripts (lua_api.cpp): mods\Kerosene\scripts\*.lua with a Stand-style API (docs/LUA.md). Story mode only.
+namespace luaapi {
+int buildMenu();
+void tick(double now);           // UI fiber: runs the scripts' coroutines
+void stopAll(bool remember);     // remember: they don't start again at the next load
+}  // namespace luaapi
+// Duel (duel.cpp): two armed NPCs that fight each other, with a weapon loadout each.
+namespace duel {
+int buildMenu();
+void tick();
+}  // namespace duel
+// Police Traffic (police.cpp): more patrol cars among ordinary traffic, no vehicles of our own.
+namespace police {
+int buildMenu();
+void tick(double now);
+}  // namespace police
 // Playing as an animal (animals.cpp, 0.10.0): attack, jump, call and bird flight for an animal you became in Peds.
 namespace animals {
 void tick(double now);
@@ -372,7 +398,7 @@ inline bool isBodyguard(const Entity& e) { return isBodyguard(toHandle(e)); }
 namespace settingsm { int buildMenu(); void load(); void save(); }
 namespace selftest  { void tick(double now); }
 namespace lab       { void tick(double now); }
-namespace anims     { int buildMenu(); }  // scenario animations (animations.cpp)
+namespace anims     { int buildMenu(); void trainerRows(ui::Menu& m); }  // scenario animations (animations.cpp)
 namespace weapons  {
 int buildMenu();
 void tick(double now);
@@ -381,6 +407,14 @@ void testImpact(int mode);
 std::string giveWithFit(uint32_t weapon, int mode);  // lab wfit: one give with an explicit landing mode (0 keep, 1 swap, 2 store)
 std::string loadoutState();                         // lab loadout: what you carry, by kind and carry class
 std::string carryState(const std::string& arg);     // lab carry [on|off]
+// Weapons for NPCs (game::giveWeaponSet, Duel): a kit by name (game::kWeaponSetNames), resolved now (random ones differ
+// every call); armNpc gives them through the game's inventory, one at a time, and puts the best in hand. armNpc waits:
+// worker fiber only. Returns how many landed.
+std::vector<uint32_t> npcKit(const std::string& kit);
+int armNpc(const Ped& p, const std::vector<uint32_t>& weapons);
+std::vector<std::string> npcCategories();                                       // weapon categories with weapons
+std::vector<std::pair<std::string, uint32_t>> npcWeaponsIn(const std::string& category);  // name, hash
+std::string weaponName(uint32_t hash);
 }
 // Weapon carry limits and classes (carry.cpp): the game's 2 long guns / 2 handguns / 1 melee. Raising the limits is lab research only.
 namespace carry {
