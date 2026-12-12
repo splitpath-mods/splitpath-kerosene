@@ -61,6 +61,8 @@ mkdir "%STAGE%\mods\splitpath-kerosene" "%STAGE%\licenses" || goto fail
 copy /y build\splitpath-kerosene.asi "%STAGE%\mods\" >nul || goto fail
 copy /y "%VICEHOOK_DLL%" "%STAGE%\mods\ViceHook.dll" >nul || goto fail
 xcopy /e /i /q /y data "%STAGE%\mods\splitpath-kerosene" >nul || goto fail
+rem The plugin supplies first-run defaults. Updates must keep the user's list.
+if exist "%STAGE%\mods\splitpath-kerosene\scripts\running.txt" del /q "%STAGE%\mods\splitpath-kerosene\scripts\running.txt" || goto fail
 copy /y CHANGELOG.md "%STAGE%\CHANGELOG.md" >nul || goto fail
 copy /y LICENSE "%STAGE%\licenses\Kerosene-LICENSE.txt" >nul || goto fail
 copy /y sdk\vicehook\LICENSE "%STAGE%\licenses\ViceHook-LICENSE.txt" >nul || goto fail

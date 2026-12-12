@@ -1,8 +1,4 @@
--- Vehicle Theft, as a splitpath-kerosene Lua script. Story mode.
---
--- NPC thieves appear a short way from the nearest vehicles, run
--- up to them, smash the driver's window, drag the driver out (you too, if you let them take yours), hotwire it and
--- drive off.
+-- Vehicle theft in story mode. NPC thieves approach nearby cars, break in and drive off.
 --
 -- How the break-in works: the game's own enter-vehicle task has SmashWindow, ForcedEntry and HotWire states (its
 -- state enum, from the 1.0.2.1 metadata). It only uses them on a car whose lock state is 7, "locked but can be
@@ -10,12 +6,11 @@
 -- An unlocked car (state 1) is just opened, which is what the first version did. TASK_ENTER_VEHICLE's timeout must
 -- be -1 or above 0: 0 aborts the task at once (VISE's notes on the native).
 --
--- Every timing and flag is a row on the page: change something, then Lua Scripts > Reload Running Scripts, and try
+-- Every timing and flag is a row on the page: change something, then Manage Scripts > Reload Running Scripts, and try
 -- again. Debug Log writes what each thief is doing to ViceHook.log.
 util.require_natives()
 
-local root = menu.my_root()
-menu.set_menu_name(root, "Vehicle Theft")
+local root = menu.list(menu.category("Vehicles"), "Vehicle Theft", {}, "Send NPC thieves to nearby vehicles.")
 
 -- ---- settings ------------------------------------------------------------------------------------------------
 local cfg = {
