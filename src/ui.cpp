@@ -867,7 +867,7 @@ static bool anyMenuKeyHeld() {
 // ---------------------------------------------------------------------------------------------
 namespace {
 struct TextEntry {
-    bool active = false;
+    bool active = false, code = false;
     std::string prompt, value;
     std::function<void(const std::string&)> done;
 } g_text;
@@ -890,6 +890,27 @@ char charFor(int vk, bool shift) {
     return 0;
 }
 
+// The Lua console needs quotes, brackets and operators. Keep the usual name and search boxes unchanged.
+char codeChar(int vk, bool shift) {
+    if (shift && vk >= '0' && vk <= '9') return ")!@#$%^&*("[vk - '0'];
+    switch (vk) {
+    case VK_OEM_PLUS: return shift ? '+' : '=';
+    case VK_OEM_1: return shift ? ':' : ';';
+    case VK_OEM_2: return shift ? '?' : '/';
+    case VK_OEM_3: return shift ? '~' : '`';
+    case VK_OEM_4: return shift ? '{' : '[';
+    case VK_OEM_5: return shift ? '|' : '\\';
+    case VK_OEM_6: return shift ? '}' : ']';
+    case VK_OEM_7: return shift ? '"' : '\'';
+    case VK_OEM_COMMA: return shift ? '<' : ',';
+    case VK_OEM_PERIOD: return shift ? '>' : '.';
+    case VK_ADD: return '+';
+    case VK_MULTIPLY: return '*';
+    case VK_DIVIDE: return '/';
+    default: return charFor(vk, shift);
+    }
+}
+
 void textInputFrame() {
     if (!g_text.active) return;
     const bool shift = g_down[VK_SHIFT] || g_down[VK_LSHIFT] || g_down[VK_RSHIFT];
@@ -910,14 +931,15 @@ void textInputFrame() {
             if (!g_text.value.empty()) g_text.value.pop_back();
             continue;
         }
-        char c = charFor(vk, shift);
-        if (c && g_text.value.size() < 40) g_text.value += c;
+        const char c = g_text.code ? codeChar(vk, shift) : charFor(vk, shift);
+        if (c && g_text.value.size() < (g_text.code ? 256u : 40u)) g_text.value += c;
     }
 }
 }  // namespace
 
-void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done) {
+void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done, bool code) {
     g_text.active = true;
+    g_text.code = code;
     g_text.prompt = i18n::tr(prompt);
     g_text.value = initial;
     g_text.done = std::move(done);
@@ -1699,8 +1721,14 @@ void drawMenu() {
         text(g_text.prompt, bx + PX(12), by + PY(18), th::TextSmall, th::TextDim, 0);
         rect(bx + PX(12), by + PY(32), bw - PX(24), PY(28), 0x1A1428FF);
         bool caret = std::fmod(util::now(), 1.0) < 0.55;
-        text(fit(g_text.value, bw - PX(48), th::TextRow) + (caret ? "|" : " "), bx + PX(20), by + PY(46), th::TextRow, th::TextSel, 0);
-        text(i18n::tr("Type, Enter to save, Esc to cancel"), bx + bw - PX(12), by + PY(74), th::TextFooter, th::TextMuted, 2);
+        // Keep the end of a long console line visible as you type. Code input is ASCII.
+        std::string line = g_text.value;
+        if (g_text.code) std::reverse(line.begin(), line.end());
+        line = fit(line, bw - PX(48), th::TextRow);
+        if (g_text.code) std::reverse(line.begin(), line.end());
+        text(line + (caret ? "|" : " "), bx + PX(20), by + PY(46), th::TextRow, th::TextSel, 0);
+        const char* hint = g_text.code ? "Enter to run, Esc to cancel" : "Type, Enter to save, Esc to cancel";
+        text(i18n::tr(hint), bx + bw - PX(12), by + PY(74), th::TextFooter, th::TextMuted, 2);
     }
     g_alpha = 1.f;
 }

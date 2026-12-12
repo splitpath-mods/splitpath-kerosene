@@ -1,6 +1,6 @@
 ---@meta
 -- splitpath-kerosene Lua API for editors (LuaLS / the Lua extension for VS Code): autocomplete and types only, never
--- loaded by the game. See docs/LUA.md. API version 2.
+-- loaded by the game. See docs/LUA.md. API version 4.
 
 ---An entity handle (ped, vehicle or object). The same entity is always the same value.
 ---@class Entity
@@ -43,7 +43,7 @@ function v3:normalise() end
 ---@alias Colour {r?: number, g?: number, b?: number, a?: number}|number[]|integer
 
 ---@class util
----@field api_version integer 2 since the API update with directx, filesystem and keys
+---@field api_version integer 2: directx, filesystem and keys; 3: saved values, hotkeys, colours, sharing between scripts. 4 adds events, built-ins, textures and debugging.
 ---@field version string "splitpath-kerosene <version>"
 util = {}
 ---Give the frame back; carry on after `ms` milliseconds (0 or nil: next frame).
@@ -55,6 +55,18 @@ function util.create_thread(fn, ...) end
 function util.create_tick_handler(fn) end
 ---@param fn function runs when the script stops; can't yield
 function util.on_stop(fn) end
+---Queue a new coroutine on each change. Up to 64 handlers per script.
+---@overload fun(name: 'vehicle_entered'|'vehicle_exited', fn: fun(vehicle: Entity)): integer
+---@overload fun(name: 'wanted_level_changed', fn: fun(new: integer, old: integer)): integer
+---@overload fun(name: 'waypoint_set', fn: fun(pos: v3)): integer
+---@overload fun(name: 'script_started'|'script_stopped', fn: fun(name: string)): integer
+---@param name 'player_died'|'player_respawned'|'waypoint_removed'
+---@param fn fun()
+---@return integer id
+function util.on_event(name, fn) end
+---@param id integer
+---@return boolean removed
+function util.remove_event(id) end
 function util.stop_script() end
 ---Loads every native (data/lua/natives.lua) into the namespace tables.
 function util.require_natives() end
@@ -99,11 +111,50 @@ function util.is_key_down(key) end
 ---@param key integer|string
 ---@return boolean
 function util.is_key_just_pressed(key) end
+---Runs fn (as a new thread) when the key is pressed: "F5", "Ctrl+F5", "Shift+Alt+K", or a key code. Not while a
+---text box is open. Returns an id for util.remove_hotkey.
+---@param key integer|string
+---@param fn fun()
+---@return integer
+function util.register_hotkey(key, fn) end
+---@param id integer
+---@return boolean removed
+function util.remove_hotkey(id) end
+---A copy of value that every script can read with util.shared(key); nil removes it. It goes when this script
+---stops. Values: nil, booleans, numbers, strings, entities and tables of those (no functions).
+---@param key string
+---@param value any
+function util.share(key, value) end
+---A copy of what a script shared under key, or nil.
+---@param key string
+---@return any
+function util.shared(key) end
+---Lets other scripts run fn with util.call(this script's name, name, ...); nil removes it.
+---@param name string
+---@param fn function?
+function util.expose(name, fn) end
+---Runs what another running script exposed, with copies of the arguments; returns copies of its results. It runs
+---to the end at once (it can't util.yield); its errors are raised here.
+---@param script string the file name without .lua
+---@param name string
+---@return any ...
+function util.call(script, name, ...) end
+---@param script string
+---@return boolean
+function util.is_script_running(script) end
+---This script's Lua time per frame in ms (smoothed), and the recent worst.
+---@return number avg_ms
+---@return number peak_ms
+function util.get_frame_time() end
 
 ---@class menu
 menu = {}
 ---@return integer
 function menu.my_root() end
+---Add rows under Native Scripts. Each script owns its own rows.
+---@param name "Vehicles"|"Peds"|"World"|"Player"|"Misc"
+---@return integer
+function menu.category(name) end
 ---@return integer
 function menu.list(parent, name, cmds, help) end
 ---@return integer
@@ -127,7 +178,42 @@ function menu.text_input(parent, name, cmds, help, on_change, default) end
 function menu.divider(parent, name) end
 ---@return integer
 function menu.readonly(parent, name, value) end
+---A row that opens red, green, blue (and opacity, unless transparency is false) sliders and a hex box.
+---@param default Colour
+---@param transparency boolean?
+---@param on_change fun(colour: {r: number, g: number, b: number, a: number})
+---@return integer
+function menu.colour(parent, name, cmds, help, default, transparency, on_change) end
+menu.color = menu.colour
+---Saves the row's value (scripts\state\<script>.ini) and puts it back the next time the script makes the row,
+---running on_change if it differs. key: the name it's saved under (default "Page/Label").
+---@param ref integer
+---@param key string?
+---@return integer ref
+function menu.persist(ref, key) end
+---The script's key for an action (runs it) or a toggle (flips it): "F6", "Ctrl+F7"...; nil removes it. You can
+---change it in the script's Hotkeys page in Manage Scripts.
+---@param ref integer
+---@param key integer|string|nil
+function menu.set_hotkey(ref, key) end
+---The key in effect for the row ("Ctrl+F7"), or nil.
+---@param ref integer
+---@return string?
+function menu.get_hotkey(ref) end
+---Look up a supported built-in row by English path, e.g. "Vehicles>Increased Mass".
+---@param path string
+---@return integer? handle Negative for built-ins, nil if unavailable.
+function menu.ref_by_path(path) end
+---Run a built-in action or flip a built-in toggle.
+---@param handle integer
+function menu.trigger(handle) end
+---Built-in floats use display units and lists start at 1.
+---@param ref integer
+---@return any
 function menu.get_value(ref) end
+---Built-in values must be within the row's range.
+---@param ref integer
+---@param value any
 function menu.set_value(ref, value) end
 function menu.set_menu_name(ref, name) end
 function menu.set_help_text(ref, help) end
@@ -237,6 +323,18 @@ function directx.draw_rect(x, y, w, h, colour) end
 function directx.world_to_screen(pos) end
 ---@return number
 function directx.aspect_ratio() end
+---Open a PNG, JPEG, BMP, GIF or TIFF. Cached by full path, up to 32 per script.
+---@param path string
+---@return integer id
+function directx.create_texture(path) end
+---Draw each frame from the top left in screen fractions. Hidden with the UI.
+---@param id integer
+---@param x number
+---@param y number
+---@param w number Positive width
+---@param h number Zero or negative keeps aspect ratio
+---@param opacity? number Defaults to 1, clamped to 0..1
+function directx.draw_texture(id, x, y, w, h, opacity) end
 
 ---Files inside the splitpath-kerosene folder. A relative path is inside scripts\.
 ---@class filesystem
@@ -264,3 +362,21 @@ function filesystem.list_files(dir) end
 function filesystem.read(path) end
 ---@return boolean, string? err
 function filesystem.write(path, text) end
+
+---Only these three debug functions are available in Kerosene.
+debug = {}
+---@param message? string
+---@param level? integer Default 1, the caller
+---@return string
+function debug.traceback(message, level) end
+---Metadata only. Options S, l, n, u and t.
+---@param level_or_function integer|function
+---@param what? string
+---@return {source?: string, short_src?: string, what?: string, linedefined?: integer, lastlinedefined?: integer, currentline?: integer, name?: string, namewhat?: string, nups?: integer, nparams?: integer, isvararg?: boolean, istailcall?: boolean}?
+function debug.getinfo(level_or_function, what) end
+---Named Lua locals only. Objects are withheld.
+---@param level integer
+---@param index integer
+---@return string? name
+---@return string|number|boolean|nil value
+function debug.getlocal(level, index) end

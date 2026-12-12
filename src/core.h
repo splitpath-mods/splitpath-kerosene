@@ -231,7 +231,8 @@ void close();
 bool isOpen();
 void refresh();  // re-run the current menu's rebuild()
 int currentMenu();
-void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done);
+void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done,
+               bool code = false);  // Lua console: longer lines and punctuation
 bool textInputActive();
 
 // Input as ViceHook reports it to plugins (keeps working while the game's input is blocked).

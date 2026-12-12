@@ -86,8 +86,8 @@ Everything here is story mode only, like splitpath-kerosene. For details, menu p
 
 - **Lua Scripts** (main menu): runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. Lua 5.4.7 is built in,
   with a Stand-style API for menus, natives, entities and coroutines. Docs: [docs/LUA.md](docs/LUA.md).
-- **Vehicle Theft** (example script): NPCs spawn nearby and steal the nearest vehicle. They find it locked, smash a
-  window, set off the alarm, hotwire it and drive off.
+- **Lua Scripts > Native Scripts** groups vehicle theft, nearby traffic, your vehicle, nearby peds and world controls
+  by category. **Manage Scripts** has the switches, hotkeys, console and frame times for each script.
 - **Bodyguards & Peds (Simple Trainer)** (main menu): random or custom bodyguards, random weapons, drivers that follow
   you or drive you, attackers, spawned or saved peds hired as bodyguards, and animations on your guards.
 - **Duel**: two armed NPCs fight each other, each with its own weapon loadout.

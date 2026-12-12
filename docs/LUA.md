@@ -11,21 +11,32 @@ there are no other players, and nothing here touches the network.
 ## Using scripts
 
 - Put `.lua` files in `mods\splitpath-kerosene\scripts\`.
-- Open **Lua Scripts** on the main menu. Each script has a switch: switch it on, and its own page shows up below it.
+- Open **Lua Scripts > Native Scripts** to browse **Vehicles**, **Peds** and **World**. A script can also have
+  its own page directly under **Lua Scripts**.
+- Use **Lua Scripts > Manage Scripts** to start or stop a script and find its hotkeys, console and frame time.
 - Scripts that are running when the game closes start again the next time it runs (the list is in `scripts\running.txt`).
-  The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft`).
-- **Reload Running Scripts** stops each running script and loads it again from its file.
+  The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft` and `utilities`).
+- **Manage Scripts > Reload Running Scripts** stops each running script and loads it again from its file.
 - An error is written to `ViceHook.log` with a stack trace, shown in the corner, and shown as **Last Error** under the
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
   script.
 - A script that runs 2 seconds without `util.yield()` is stopped, so a loop that forgets to yield can't freeze the game.
 - **Turn Everything Off** (Menu Settings) stops every script.
 
-splitpath-kerosene ships with `vehicle_theft.lua`, **Vehicle Theft**: NPC car thieves. Read it for a full working example.
+**Vehicles > Vehicle Theft** comes from `vehicle_theft.lua`. Its **How They Steal > Debug Log** switch writes
+progress to `ViceHook.log`. The other vehicle pages, **Peds > Nearby Peds** and the **World** controls come
+from `utilities.lua`.
 
-How its break-in works, for scripts of your own:
+**Updating an older installation.** Keep your existing `scripts\running.txt` and replace the previous utilities
+script's entry with `utilities` if it was enabled. Remove the previous copy of that script and rename its file
+in `scripts\state` to `utilities.ini` to retain bindings. In `vehicle_theft.ini` change the old parenthesized
+page title before the slash in hotkey keys to `Vehicle Theft`. Subpage keys stay the same. Skipping these
+steps leaves the old bindings in the previous files or under the old keys.
+
+### How vehicle theft works in story mode
+
 - `TASK_ENTER_VEHICLE(ped, vehicle, timeout, seat, speed, flags)`: `timeout` must be `-1` or above 0, because `0`
-  ends the task at once. `seat` `-1` is the driver and `-2` is any seat. Flag `8` jacks whoever is in it, `1`
+  ends the task at once. `seat` `-1` is the driver and `-2` is any seat. Flag `8` pulls out whoever is in it, `1`
   resumes after a bump, and `16` warps the ped in.
 - The game's enter task has smash-window, forced-entry and hotwire steps. It only uses them on a car with lock
   state `7`, "locked but can be damaged" (`VEHICLE.SET_VEHICLE_DOORS_LOCKED(car, 7)`). An unlocked car (`1`) just
@@ -98,6 +109,7 @@ compatibility and ignored, because splitpath-kerosene has no command box. A row'
 | Function | |
 |---|---|
 | `menu.my_root()` | The script's page |
+| `menu.category(name)` | A parent under Native Scripts. Use `"Vehicles"`, `"Peds"`, `"World"`, `"Player"` or `"Misc"`. |
 | `menu.list(parent, name, cmds, help)` | A sub-page; use its reference as a parent |
 | `menu.action(parent, name, cmds, help, on_click)` | |
 | `menu.toggle(parent, name, cmds, help, on_change(on), default_on)` | |
@@ -108,10 +120,52 @@ compatibility and ignored, because splitpath-kerosene has no command box. A row'
 | `menu.text_input(parent, name, cmds, help, on_change(text), default)` | |
 | `menu.divider(parent, name)` | A heading |
 | `menu.readonly(parent, name, value)` | A line with a value on the right |
+| `menu.colour(parent, name, cmds, help, default, transparency, on_change(colour))` | Opens red, green, blue (and opacity, unless `transparency` is `false`) sliders and a hex box. The colour is `{r, g, b, a}` from 0 to 1, which `directx` takes as it is. `menu.color` is the same |
 | `menu.get_value(ref)`, `menu.set_value(ref, value)` | `set_value` on a toggle runs its `on_change` |
+| `menu.persist(ref [, key])` | Saves the row's value and puts it back the next time the script makes the row, running `on_change` if it differs. For toggles, sliders, `list_select`, `text_input` and colours. `key` is the name it's saved under (default `Page/Label`); returns `ref` |
+| `menu.set_hotkey(ref, key)`, `menu.get_hotkey(ref)` | The script's key for an action (runs it) or a toggle (flips it): `"F6"`, `"Ctrl+F7"`. `nil` removes it. Players can change it (see below) |
 | `menu.set_menu_name(ref, name)` | On `menu.my_root()`, it names the script's page |
 | `menu.set_help_text(ref, help)`, `menu.set_visible(ref, bool)`, `menu.delete(ref)` | |
 | `menu.is_open()` | |
+
+**Shared categories.** Use `local cars = menu.category("Vehicles")` in place of `menu.my_root()` to put rows
+directly in **Vehicles**. Use `menu.list(cars, "My Garage", {}, "")` to group related controls there.
+Repeated calls return the same parent in your script. Category names are fixed and case-sensitive. Each category
+counts as one of your 64 pages and accepts up to 400 rows per script. References, callbacks, saved values and
+keys belong to your script. Stopping it removes only its contributions. Empty categories are hidden. A script
+using categories can still add rows to its own root to display both.
+
+**Saved values and hotkeys.** `menu.persist` values, and keys set in a script's **Hotkeys** page, are kept in
+`scripts\state\<script>.ini`. Each running script in **Manage Scripts** has a **Hotkeys** page listing its actions and
+toggles: press one, then the key you want (F1-F12, Home, End, Page Up/Down, Delete, numpad * / - +, Scroll Lock or
+Pause). Esc cancels, and Right clears it. A key the emulator or one of splitpath-kerosene's own hotkeys uses is refused.
+The **Frame Time** line under a running script shows how long its Lua takes each frame.
+
+### Built-in menu controls
+
+`menu.ref_by_path(path)` returns a negative handle or `nil`. Use the exact English labels below, joined by
+`>`. `Vehicles` also works for `Vehicle Options`. The lookup follows static links without opening a page or
+running a rebuild. It checks the path again on each use. Keep the path if you need to look it up after an update.
+
+```lua
+local mass = menu.ref_by_path("Vehicles>Increased Mass")
+if mass and not menu.get_value(mass) then menu.set_value(mass, true) end
+local repair = menu.ref_by_path("Vehicles>Instant Repair")
+if repair then menu.trigger(repair) end
+```
+
+`menu.trigger(handle)` runs an action or flips a toggle. `menu.get_value(handle)` and
+`menu.set_value(handle, value)` use booleans, integers, floats in displayed units (Run Speed is `2.5` for
+2.5x) and list positions starting at 1. Changes run the row's usual callback once. Invalid handles, wrong
+operations and out-of-range values raise errors. Lua Scripts, settings, unload/reload, key capture, text entry,
+experimental and dynamic pages are excluded. Only the following rows are available.
+
+| Page | Rows |
+|---|---|
+| Vehicle Options | Increased Mass, Mass Strength, Auto Repair, Infinite Fuel, Indestructible, Engine Power, Top Speed Boost, Instant Repair, Fix Tyres, Refuel, Max Performance, Speed Boost, Stop, Flip Upright |
+| Vehicle Options>Speedometer | Show Speedometer, Units, Position, Reset Peak Speed |
+| Player | God Mode, Heal & Restore Vitals, Never Wanted, Unlimited Stamina, Unlimited Focus, Refill Focus, No Ragdoll, Run Speed, Invisible, Police Ignore You, Everyone Ignores You, Freeze Player |
+| Player>Wanted Level | Stars, Clear Wanted Level, Set Wanted Level |
 
 ### util
 
@@ -134,7 +188,63 @@ compatibility and ignored, because splitpath-kerosene has no command box. A row'
 | `util.current_time_millis()`, `util.seconds()` | |
 | `util.script_name()` | |
 | `util.is_key_down(key)`, `util.is_key_just_pressed(key)` | A key held now, or pressed this frame. `key` is a virtual-key code, a letter or digit (`"K"`), `"F1"`-`"F24"`, `"NUM0"`-`"NUM9"`, or a name: `SHIFT`, `CTRL`, `ALT`, `SPACE`, `ENTER`, `ESC`, `TAB`, `BACKSPACE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `INSERT`, `DELETE`, `HOME`, `END`, `PAGEUP`, `PAGEDOWN`, `LBUTTON`, `RBUTTON`, `MBUTTON` |
-| `util.api_version`, `util.version` | `2` for this API (directx, filesystem, keys, entity helpers, `native_info`, the sandbox), and `"splitpath-kerosene <version>"`. Check `util.api_version` to need a newer API |
+| `util.register_hotkey(key, fn)`, `util.remove_hotkey(id)` | `fn` runs (as a new thread) when the key is pressed: `"F5"`, `"Ctrl+F5"`, `"Shift+Alt+K"` or a key code, with exactly those modifiers held. Not while a text box is open. Mouse buttons can't be hotkeys |
+| `util.get_frame_time()` | This script's Lua time per frame in ms (smoothed), and the recent worst |
+| `util.share(key, value)`, `util.shared(key)` | A copy of `value` every script can read. `nil` removes it, and it goes when the script that shared it stops |
+| `util.expose(name, fn)`, `util.call(script, name, ...)` | Lets other scripts run `fn`: `util.call("my_lib", "add", 2, 3)`. See [Sharing between scripts](#sharing-between-scripts) |
+| `util.is_script_running(script)` | By file name, without `.lua` |
+| `util.api_version`, `util.version` | The API's version and `"splitpath-kerosene <version>"`. `2` added directx, filesystem, keys, entity helpers, `native_info` and the sandbox; `3` added saved values, hotkeys, colour rows, frame time and sharing between scripts. `4` adds events, built-in controls, textures, debug helpers and a console |
+
+### Events
+
+`util.on_event(name, fn)` returns an integer id. Each script can register up to 64 handlers.
+`util.remove_event(id)` returns true if it removed a handler. Stopping the script clears them all.
+Each notification queues a new coroutine, so handlers can yield. Removing a handler leaves already queued
+calls alone. The first sample establishes a baseline. All scripts share one poll per watched state per frame.
+
+```lua
+local id = util.on_event("wanted_level_changed", function(new, old)
+    util.log("Wanted level", old, "->", new)
+end)
+-- Later, util.remove_event(id) stops listening.
+```
+
+| Name | Arguments and timing |
+|---|---|
+| `vehicle_entered`, `vehicle_exited` | The player's vehicle handle. A direct switch reports the old vehicle first. Check `entities.exists` before using it. |
+| `player_died`, `player_respawned` | No arguments. Waits for a valid player ped before reporting a return to life. |
+| `wanted_level_changed` | New level, previous level |
+| `waypoint_set`, `waypoint_removed` | Set receives a `v3` when a pin appears or moves in X/Y. Z can still be loading. Removal takes no arguments. |
+| `script_started`, `script_stopped` | Another script's file name without `.lua`. Start means the chunk compiled and was scheduled. Registration does not replay earlier starts. |
+
+The bundled `util.native_info` confidence labels are `corroborated` for `PED.GET_VEHICLE_PED_IS_USING`,
+`ENTITY.IS_ENTITY_DEAD`, `PLAYER.GET_PLAYER_INDEX` and `HUD.IS_WAYPOINT_ACTIVE`. The position native
+`MAP._GET_WAYPOINT_COORDS` is `guide`. These are unverified. `PLAYER.PLAYER_PED_ID` and
+`PLAYER.GET_PLAYER_WANTED_LEVEL` are `verified-medium`. The engine uses the build-specific wanted call with
+the player index because the SDK wrapper's signature differs.
+
+### Sharing between scripts
+
+Each script has its own Lua, so what passes between scripts is copied. That covers `nil`, booleans, numbers, strings,
+entities, and tables of those; a `v3` stays a `v3`. Functions, tables that hold themselves, and tables nested more than
+16 deep can't be copied, so trying raises an error.
+
+```lua
+-- my_lib.lua
+util.expose("nearest_car", function(radius)
+    local cars = entities.nearby_vehicles(radius or 50)
+    return cars[1]
+end)
+util.share("my_lib.version", 1)
+
+-- another script
+if util.is_script_running("my_lib") then
+    local car = util.call("my_lib", "nearest_car", 30)
+end
+```
+
+An exposed function runs to the end at once: it can't `util.yield`, and it can't call back into the script calling
+it. Its errors are raised in the caller as `my_lib.nearest_car: <message>`.
 
 ### players and entities
 
@@ -187,6 +297,8 @@ recording mode.
 | `directx.draw_text(x, y, text [, align [, scale [, colour]]])` | `align` `0` left, `1` centre, `2` right; `scale` `1` is the menu's text size |
 | `directx.draw_rect(x, y, w, h [, colour])` | |
 | `directx.world_to_screen(pos)` | `x, y` of a world position, or `nil` when it's behind the camera |
+| `directx.create_texture(path)` | Returns an image id for this script. Use PNG, JPEG, BMP, GIF or TIFF. Relative paths start in `scripts\`. Missing files, rejected paths and load failures raise errors. |
+| `directx.draw_texture(id, x, y, w, h [, opacity])` | Draw from the top left in screen fractions every frame. Width must be positive. Height ? 0 preserves aspect ratio. Opacity defaults to 1 and clamps to 0?1. Hidden UI suppresses drawing. |
 | `directx.aspect_ratio()` | Width / height, for drawing squares |
 
 A colour is `{r = 1, g = 0.5, b = 0, a = 1}` (0 to 1, or `{1, 0.5, 0, 1}`), or an integer `0xRRGGBBAA`. Text is white
@@ -202,6 +314,15 @@ util.create_tick_handler(function()
 end)
 ```
 
+Load each image once. ViceHook has no release call, so the cache keeps up to 128 full paths across
+scripts and restarts of individual scripts. Each script can open up to 32 distinct textures per run.
+The sandbox rejects links and junctions below the data directory. ViceHook offers no rotation or tint here.
+
+```lua
+local icon = directx.create_texture("resources/icon.png")
+util.create_tick_handler(function() directx.draw_texture(icon, 0.05, 0.05, 0.08, 0, 0.9) end)
+```
+
 ### filesystem
 
 Files inside the `splitpath-kerosene` folder. A relative path is inside `scripts\`.
@@ -213,6 +334,22 @@ Files inside the `splitpath-kerosene` folder. A relative path is inside `scripts
 | `filesystem.mkdirs(path)` (or `mkdir`) | The folder and any missing parents |
 | `filesystem.list_files(dir)` | Full paths of what's in it, sorted |
 | `filesystem.read(path)`, `filesystem.write(path, text)` | A whole file at once; `nil` / `false` and the reason if it fails |
+
+### Debugging
+
+Open **Lua Scripts > Manage Scripts**, then **Console** under a running script. Type up to 256 characters using the US keyboard layout. Enter an expression such as
+`util.script_name()` or a statement such as `counter = 0`. Each line runs in a new coroutine with that
+script's globals, sandbox and two-second yield guard. It cannot see another coroutine's locals. Results
+appear in a notification and in `ViceHook.log`. The console shows up to eight values, with types for
+objects. A syntax or runtime error reports the problem and leaves the script running.
+
+The `debug` table provides three functions, including in unrestricted mode.
+
+| Function | Result |
+|---|---|
+| `debug.traceback([message [, level]])` | Stack trace of the current coroutine, starting at level 1 by default |
+| `debug.getinfo(level_or_function [, what])` | Metadata table or `nil` for a missing frame. Options are `S` source, `l` line, `n` name, `u` parameter and upvalue counts, `t` tail call. Default `Slnut`. |
+| `debug.getlocal(level, index)` | Name and scalar value of a named Lua local. Level 1 is the caller, index starts at 1. Objects return a name and `nil`. Missing locals, C frames, temporaries and private prelude frames are hidden. |
 
 ### Standard libraries
 
