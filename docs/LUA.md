@@ -21,7 +21,7 @@ there are no other players, and nothing here touches the network.
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
   script.
 - A script that runs 2 seconds without `util.yield()` is stopped, so a loop that forgets to yield can't freeze the game.
-- **Turn Everything Off** (Menu Settings) stops every script.
+- **Turn Everything Off** (Settings) stops every script.
 
 **Vehicles > Vehicle Theft** comes from `vehicle_theft.lua`. Its **How They Steal > Debug Log** switch writes
 progress to `ViceHook.log`. The other vehicle pages, **Peds > Nearby Peds** and the **World** controls come
@@ -144,8 +144,11 @@ The **Frame Time** line under a running script shows how long its Lua takes each
 ### Built-in menu controls
 
 `menu.ref_by_path(path)` returns a negative handle or `nil`. Use the exact English labels below, joined by
-`>`. `Vehicles` also works for `Vehicle Options`. The lookup follows static links without opening a page or
-running a rebuild. It checks the path again on each use. Keep the path if you need to look it up after an update.
+`>`. `Vehicles` also works for `Vehicle Options`. These paths stay the same when the menu moves: since 0.11.0 the
+rows live on the **Vehicle** and **Player** sub-pages (Vehicle > Protection & Repair, Performance, Fuel & Keys;
+Player > Health & Abilities, Movement, Wanted Level), and each path is mapped to its row's new place. The new paths
+(for example `Vehicle>Protection & Repair>Increased Mass`) work too. The lookup follows static links without opening
+a page or running a rebuild. It checks the path again on each use.
 
 ```lua
 local mass = menu.ref_by_path("Vehicles>Increased Mass")

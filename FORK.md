@@ -15,11 +15,11 @@ upstream.
 | **Lua Scripts**: runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and a Stand-style API (menus, natives, entities, coroutines, on-screen drawing, keys, files, saved menu values, hotkeys you can rebind, colour pickers, sharing between scripts, per-script frame time, event callbacks, built-in controls, textures, debug helpers and a console in API 4), sandboxed to the mod's folder, with all 6,829 natives from the newest NativeDB and editor annotations. | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
 | **Vehicle Theft** (example script): a group of NPCs spawn nearby and steal the nearest vehicle. Each one walks up, finds it locked, smashes the window and sets off the alarm, then hotwires it and drives off. | Lua Scripts > Native Scripts > Vehicles > Vehicle Theft | `data/scripts/vehicle_theft.lua` |
 | **World, vehicle and ped utilities** for area cleanup, gravity, traffic, your vehicle and nearby peds. | Lua Scripts > Native Scripts > World, Vehicles or Peds | `data/scripts/utilities.lua` |
-| **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, spawned or saved peds hired as bodyguards, and animations on your guards. | Main menu > Bodyguards & Peds (Simple Trainer) | `src/bodyguards.cpp`, `src/peds.cpp`, `src/animations.cpp` |
+| **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, spawned or saved peds hired as bodyguards, and animations on your guards. | Spawner > Bodyguards & Peds (Simple Trainer) | `src/bodyguards.cpp`, `src/peds.cpp`, `src/animations.cpp` |
 | **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Bodyguards & Peds > Duel | `src/duel.cpp` |
-| **NPC weapon kits**: peds you spawn or hire are given their weapons through the game's inventory, so they no longer spawn unarmed. | Peds, NPC Inspector, Duel | `src/weapons.cpp`, `src/game.cpp` |
-| **Police Traffic**: more patrol cars in ordinary traffic. | World > Police Traffic | `src/police.cpp` |
-| **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Vehicle Options | `src/mass.cpp` |
+| **NPC weapon kits**: peds you spawn or hire are given their weapons through the game's inventory, so they no longer spawn unarmed. | Ped Spawner, NPC Inspector, Duel | `src/weapons.cpp`, `src/game.cpp` |
+| **Police Traffic**: more patrol cars in ordinary traffic. | World > Traffic & Peds > Police Traffic | `src/police.cpp` |
+| **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Vehicle > Protection & Repair | `src/mass.cpp` |
 
 ## Building
 

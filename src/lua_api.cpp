@@ -1905,52 +1905,62 @@ int mn_readonly(lua_State* L) {
 // Negative handles index this fixed list. A new menu row can't silently grant Lua access to a dialog,
 // script management or a destructive action. Only follow existing links on static pages, never rebuild.
 struct Builtin {
-    const char* path;
+    const char* path;  // the path scripts use (docs/LUA.md); kept the same when the menu moves
+    const char* real;  // where the row is now: root page name, then links ('>') from it
     ui::Type type;
 };
+// 0.11.0 reorganized the menu (Vehicle Options became Vehicle with sub-pages, Player split into sub-pages), so each public
+// path names its row's real place. The main menu is rebuilt each time it opens, so the walk starts at the root page
+// main.cpp registered (setRoot), never at the main menu.
 constexpr Builtin kBuiltins[] = {
-    {"Vehicle Options>Increased Mass", ui::Type::Toggle},
-    {"Vehicle Options>Mass Strength", ui::Type::List},
-    {"Vehicle Options>Auto Repair", ui::Type::Toggle},
-    {"Vehicle Options>Infinite Fuel", ui::Type::Toggle},
-    {"Vehicle Options>Indestructible", ui::Type::Toggle},
-    {"Vehicle Options>Engine Power", ui::Type::List},
-    {"Vehicle Options>Top Speed Boost", ui::Type::Int},
-    {"Vehicle Options>Instant Repair", ui::Type::Action},
-    {"Vehicle Options>Fix Tyres", ui::Type::Action},
-    {"Vehicle Options>Refuel", ui::Type::Action},
-    {"Vehicle Options>Max Performance", ui::Type::Action},
-    {"Vehicle Options>Speed Boost", ui::Type::Action},
-    {"Vehicle Options>Stop", ui::Type::Action},
-    {"Vehicle Options>Flip Upright", ui::Type::Action},
-    {"Vehicle Options>Speedometer>Show Speedometer", ui::Type::Toggle},
-    {"Vehicle Options>Speedometer>Units", ui::Type::List},
-    {"Vehicle Options>Speedometer>Position", ui::Type::List},
-    {"Vehicle Options>Speedometer>Reset Peak Speed", ui::Type::Action},
-    {"Player>God Mode", ui::Type::Toggle},
-    {"Player>Heal & Restore Vitals", ui::Type::Action},
-    {"Player>Never Wanted", ui::Type::Toggle},
-    {"Player>Unlimited Stamina", ui::Type::Toggle},
-    {"Player>Unlimited Focus", ui::Type::Toggle},
-    {"Player>Refill Focus", ui::Type::Action},
-    {"Player>No Ragdoll", ui::Type::Toggle},
-    {"Player>Run Speed", ui::Type::Float},
-    {"Player>Invisible", ui::Type::Toggle},
-    {"Player>Police Ignore You", ui::Type::Toggle},
-    {"Player>Everyone Ignores You", ui::Type::Toggle},
-    {"Player>Freeze Player", ui::Type::Toggle},
-    {"Player>Wanted Level>Stars", ui::Type::Int},
-    {"Player>Wanted Level>Clear Wanted Level", ui::Type::Action},
-    {"Player>Wanted Level>Set Wanted Level", ui::Type::Action},
+    {"Vehicle Options>Increased Mass", "Vehicle>Protection & Repair>Increased Mass", ui::Type::Toggle},
+    {"Vehicle Options>Mass Strength", "Vehicle>Protection & Repair>Mass Strength", ui::Type::List},
+    {"Vehicle Options>Auto Repair", "Vehicle>Protection & Repair>Auto Repair", ui::Type::Toggle},
+    {"Vehicle Options>Infinite Fuel", "Vehicle>Fuel & Keys>Infinite Fuel", ui::Type::Toggle},
+    {"Vehicle Options>Indestructible", "Vehicle>Protection & Repair>Indestructible", ui::Type::Toggle},
+    {"Vehicle Options>Engine Power", "Vehicle>Performance>Engine Power", ui::Type::List},
+    {"Vehicle Options>Top Speed Boost", "Vehicle>Performance>Top Speed Boost", ui::Type::Int},
+    {"Vehicle Options>Instant Repair", "Vehicle>Instant Repair", ui::Type::Action},
+    {"Vehicle Options>Fix Tyres", "Vehicle>Protection & Repair>Fix Tyres", ui::Type::Action},
+    {"Vehicle Options>Refuel", "Vehicle>Fuel & Keys>Refuel", ui::Type::Action},
+    {"Vehicle Options>Max Performance", "Vehicle>Performance>Max Performance", ui::Type::Action},
+    {"Vehicle Options>Speed Boost", "Vehicle>Performance>Speed Boost", ui::Type::Action},
+    {"Vehicle Options>Stop", "Vehicle>Performance>Stop", ui::Type::Action},
+    {"Vehicle Options>Flip Upright", "Vehicle>Flip Upright", ui::Type::Action},
+    {"Vehicle Options>Speedometer>Show Speedometer", "Vehicle>Speedometer>Show Speedometer", ui::Type::Toggle},
+    {"Vehicle Options>Speedometer>Units", "Vehicle>Speedometer>Units", ui::Type::List},
+    {"Vehicle Options>Speedometer>Position", "Vehicle>Speedometer>Position", ui::Type::List},
+    {"Vehicle Options>Speedometer>Reset Peak Speed", "Vehicle>Speedometer>Reset Peak Speed", ui::Type::Action},
+    {"Player>God Mode", "Player>God Mode", ui::Type::Toggle},
+    {"Player>Heal & Restore Vitals", "Player>Heal & Restore Vitals", ui::Type::Action},
+    {"Player>Never Wanted", "Player>Wanted Level>Never Wanted", ui::Type::Toggle},
+    {"Player>Unlimited Stamina", "Player>Health & Abilities>Unlimited Stamina", ui::Type::Toggle},
+    {"Player>Unlimited Focus", "Player>Health & Abilities>Unlimited Focus", ui::Type::Toggle},
+    {"Player>Refill Focus", "Player>Health & Abilities>Refill Focus", ui::Type::Action},
+    {"Player>No Ragdoll", "Player>Health & Abilities>No Ragdoll", ui::Type::Toggle},
+    {"Player>Run Speed", "Player>Movement>Run Speed", ui::Type::Float},
+    {"Player>Invisible", "Player>Health & Abilities>Invisible", ui::Type::Toggle},
+    {"Player>Police Ignore You", "Player>Wanted Level>Police Ignore You", ui::Type::Toggle},
+    {"Player>Everyone Ignores You", "Player>Health & Abilities>Everyone Ignores You", ui::Type::Toggle},
+    {"Player>Freeze Player", "Player>Movement>Freeze Player", ui::Type::Toggle},
+    {"Player>Wanted Level>Stars", "Player>Wanted Level>Stars", ui::Type::Int},
+    {"Player>Wanted Level>Clear Wanted Level", "Player>Wanted Level>Clear Wanted Level", ui::Type::Action},
+    {"Player>Wanted Level>Set Wanted Level", "Player>Wanted Level>Set Wanted Level", ui::Type::Action},
 };
+std::vector<std::pair<std::string, int>> g_roots;  // setRoot: "Player", "Vehicle"
 
 const ui::Item* findBuiltin(const Builtin& b) {
-    int page = 0;  // main.cpp creates Main Menu first
-    std::string_view path(b.path);
+    std::string_view path(b.real);
+    size_t sep = path.find('>');
+    int page = -1;
+    for (const auto& r : g_roots)
+        if (path.substr(0, sep) == r.first) page = r.second;
+    if (page < 0 || sep == std::string_view::npos) return nullptr;
+    path.remove_prefix(sep + 1);
     for (;;) {
         const auto& m = ui::get(page);
         if (m.rebuild) return nullptr;
-        const size_t sep = path.find('>');
+        sep = path.find('>');
         const std::string label = i18n::tr(path.substr(0, sep));
         const ui::Item* match = nullptr;
         for (const auto& it : m.items) {
@@ -1973,7 +1983,7 @@ int mn_refByPath(lua_State* L) {
     std::string path(str);
     if (path.compare(0, 9, "Vehicles>") == 0) path.replace(0, 8, "Vehicle Options");
     for (size_t i = 0; i < std::size(kBuiltins); ++i) {
-        if (path == kBuiltins[i].path && findBuiltin(kBuiltins[i])) {
+        if ((path == kBuiltins[i].path || path == kBuiltins[i].real) && findBuiltin(kBuiltins[i])) {
             lua_pushinteger(L, -1 - lua_Integer(i));
             return 1;
         }
@@ -3006,6 +3016,8 @@ void rebuildManage(ui::Menu& m) {
 }
 
 }  // namespace
+
+void setRoot(const char* name, int page) { g_roots.emplace_back(name, page); }
 
 int buildMenu() {
     g_listId = ui::create("Lua Scripts");

@@ -1,5 +1,5 @@
 SPLITPATH-KEROSENE {VERSION}  -  install guide
-====================================
+==============================================
 
 A story-mode mod menu for GTA VI (Xbox Series 1.0.2.1), for VIctory, foxhound, darner and Ocean Drive.
 Offline only. It never touches online play.
@@ -18,11 +18,12 @@ how you want to install:
 
    [1] Find my game for me (recommended): it finds VIctory's (also foxhound's and Ocean Drive's)
        and darner's mods folder, shows you what it found and asks before installing.
-   [2] I'll paste the folder: you paste the folder you start the game from (the one with
-       darner.exe, victory.exe, foxhound.exe or OceanDrive.exe; for example
-       C:\Games\GTA6.Xbox.v1.0.2.1 for darner), and it works out where that emulator loads mods
-       from. To copy a folder's path: open it in File Explorer, click the address bar, press
-       Ctrl+C, then Ctrl+V in the installer's window. Or drag the folder onto the window.
+   [2] I'll show you where my game is: drag the file you start the game with onto the window
+       (darner.exe, OceanDrive.exe, victory.exe or foxhound.exe) and press Enter, or paste the
+       folder it is in (for example C:\Games\GTA6.Xbox.v1.0.2.1 for darner), and it works out
+       where that emulator loads mods from. To copy a folder's path: open it in File Explorer,
+       click the address bar, press Ctrl+C, then Ctrl+V in the installer's window.
+   Or drop that .exe straight onto install.bat.
 
 It copies splitpath-kerosene in and moves any second copy of splitpath-kerosene or ViceHook out, so nothing runs
 twice. Whatever it replaces is saved in a splitpath-kerosene-backup folder next to the mods
@@ -48,7 +49,7 @@ INSTALL BY HAND (2 minutes)
 
 3. Open the "mods" folder in this zip and copy EVERYTHING in it into that folder:
 
-      ViceHook.dll        the script hook splitpath-kerosene runs on (larp-support build, reports 0.3.2)
+      ViceHook.dll        the script hook splitpath-kerosene runs on (larp-support build, reports 0.3.3)
       splitpath-kerosene.asi        the menu
       splitpath-kerosene\           its data folder (keep the name)
 
@@ -74,10 +75,11 @@ INSTALL BY HAND (2 minutes)
       darner:               F6      (darner uses F7 itself)
       Controller:           RB + d-pad left   (PlayStation: R1 + left)
 
-   You can change the keys in Menu Settings > Hotkeys. darner's own keys (F1-F3, F7, F8) can't be
+   You can change the keys in Settings > Hotkeys. darner's own keys (F1-F3, F7, F8) can't be
    picked under darner.
 
-   Chinese: Menu Settings > Language > 简体中文, then restart the game (English is the default).
+   Other languages: Settings > Language (简体中文, Français, Deutsch, Español (Latinoamérica),
+   Português (Brasil), Русский, Türkçe), then restart the game (English is the default).
 
    Ocean Drive keeps F1 for its own settings.
 
@@ -88,7 +90,17 @@ INSTALL BY HAND (2 minutes)
    show Xbox buttons. Never next to a real Xbox pad, DS4Windows or Steam Input; settings.ini:
    pad_emulation=0 turns it off.
 
-   Keyboard: with the menu open only its own keys (arrows, Enter, Backspace, numpad) are kept from
+   Since 0.11.0 every hotkey can also be two buttons on a controller (Settings > Hotkeys: select a
+   row, hold one button and press another), and the controller still works the menu while another
+   program (Discord on your other monitor) is in front, as long as it doesn't cover the game.
+   Picking a key, Esc gives it no key (Backspace cancels).
+
+   Key Bindings (0.11.0, Settings > Key Bindings): any key, a combination such as Alt+E, or two
+   controller buttons run any row of the menu with the menu closed (Add Binding, go to the row,
+   press Enter, then the key). ViceHook reloads every plugin on Insert; if something else uses
+   Insert (OptiScaler's overlay), move it or switch it off in Settings > Hotkeys > Reload Plugins.
+
+   Keyboard: with the menu open only its own keys (arrows, Enter, Backspace, -, numpad) are kept from
    the game, so WASD still walks and drives (menu_keys_only=0 in settings.ini keeps the whole
    keyboard, as before). In the driver's seat W and S are always the throttle and brake: where a
    layer leaves them out, splitpath-kerosene adds them (keyboard_driving=0 turns that off).
@@ -100,7 +112,7 @@ CONTROLS
    Move               Up / Down
    Change a value     Left / Right   (also pages through long lists)
    Select             Enter          (controller: A / cross)
-   Back               Backspace      (controller: B / circle)
+   Back               Backspace or -   (controller: B / circle)
    Ghost Observer     F9
    Noclip             F11
    First Person       F5
@@ -113,8 +125,8 @@ UPDATING
 Since 0.10.2: double-click update.bat. It's in the zip, and in the splitpath-kerosene folder of every install (for
 example %LOCALAPPDATA%\victory\mods\splitpath-kerosene\update.bat). Close the game first. It finds every copy of splitpath-kerosene
 on this PC (where install.bat puts it, and every folder install.bat installed into), shows which version each has,
-and asks before changing anything. Copies that are older get the newest release from the fork's GitHub releases
-(splitpath-mods/splitpath-kerosene): it downloads only the zip they need, checks it against the release's SHA-256 list, and runs that release's
+and asks before changing anything. Copies that are older get the newest release from the fork's GitHub releases.
+It downloads only the zip they need, checks it against the release's SHA-256 list, and runs that release's
 own install.bat for each copy, so your settings, bookmarks and outfits are kept and the old files go to the
 splitpath-kerosene-backup folder. It never installs anywhere new unless you paste a folder ([2], or update.bat "<folder>"),
 and never puts an older version over a newer one. update.bat /check only shows what it would do.
@@ -136,13 +148,14 @@ ADDONS
 Addons add their own pages to splitpath-kerosene's menu, under Addons on the main menu.
 
 - To install one, copy its .asi file into your mods folder, next to splitpath-kerosene.asi and ViceHook.dll.
-  Then start the game (or press Insert in game to reload plugins) and open Addons.
-- Addons > Addon Settings switches each addon on or off, shows if one has crashed, and has its
+  Then start the game (or press Insert in game to reload plugins: ViceHook's reload key, which
+  Settings > Hotkeys > Reload Plugins can move or switch off, for OptiScaler's Insert) and open Addons.
+- Settings > Advanced > Addon Settings switches each addon on or off, shows if one has crashed, and has its
   limits. An addon that crashes three times in 30 seconds is switched off until you switch it on.
 - To remove one, delete its .asi. Its saved settings are in splitpath-kerosene\addons\<its id>.
 - install.bat leaves your addons alone when you update splitpath-kerosene.
 - Only install addons you trust: an addon runs inside the game like any other mod.
-- Using and making addons: https://kerosene.gg/addons/
+- Using and making addons (upstream guide): https://kerosene.gg/addons/
 
 
 IF THE MENU DOESN'T OPEN
@@ -166,7 +179,7 @@ IF EVERYTHING HAPPENS TWICE
 Two cars per spawn, every message twice: there are two copies of splitpath-kerosene (or of ViceHook) in the game.
 install.bat moves extra copies out for you. Keep exactly one splitpath-kerosene.asi and one ViceHook.dll in the mods folder: an older splitpath-kerosene.asi kept under
 another name, or a menu repackaged from splitpath-kerosene, counts as a copy. From 0.9.1 only one copy runs: an
-older one is stopped, and a notification names its file so you can delete it. Menu Settings >
+older one is stopped, and a notification names its file so you can delete it. Settings > Advanced >
 Diagnostics > One Copy Check shows the state.
 
 
@@ -174,7 +187,7 @@ GOOD TO KNOW
 ------------
 
 - Rows marked EXP are experimental. Rows marked N/A can't work in this game build yet; the row
-  says what to use instead. Menu Settings > Diagnostics checks everything live.
+  says what to use instead. Settings > Advanced > Diagnostics checks everything live.
 - Not affiliated with Rockstar Games or Take-Two Interactive. This zip contains no game files.
 - Licences for splitpath-kerosene, ViceHook and the data they use are in the "licenses" folder.
 
