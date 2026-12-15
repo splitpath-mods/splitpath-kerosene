@@ -72,6 +72,17 @@ Everything here is story mode only, like splitpath-kerosene. For details, menu p
 - **Police Traffic** (World > Traffic & Peds): more patrol cars in ordinary traffic.
 - **Increased Mass** and **Mass Strength** (Vehicle > Protection & Repair): a ramming mode in the style of Menyoo's.
 
+**Why Lua scripts?** The mod is C++, so every change to it needs a compiler, a rebuild and a new `.asi`. Lua scripts
+don't:
+
+- **Instant changes:** edit a script, press **Reload Running Scripts**, and it's in the game without a restart.
+- **No compiler:** a text editor is enough, with autocomplete for the API and every native.
+- **The whole game:** all 6,829 natives are there, so a script doesn't wait for a C++ feature.
+- **Easy to share:** a feature is one `.lua` file you drop in `scripts\`.
+- **Safe:** sandboxed to the mod's folder; an error stops only that script, and a stuck one is stopped after 2 seconds.
+
+More in [docs/LUA.md](docs/LUA.md#why-a-lua-layer).
+
 **Getting it:** download splitpath-kerosene from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases). Upstream's official Kerosene
 releases on kerosene.gg **don't** include these features. Or build it from this repository (see [Building from source](#building-from-source)): put
 `build\splitpath-kerosene.asi` in your mods folder and copy the `data` folder's contents into `mods\splitpath-kerosene\`, the same way

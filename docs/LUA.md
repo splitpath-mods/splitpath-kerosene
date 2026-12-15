@@ -7,6 +7,29 @@ the game: no Visual Studio, no rebuilding splitpath-kerosene.
 The API (`menu`, `util`, `entities`, `players`, `memory`, `v3`) is splitpath-kerosene's own, and offline only: there are
 no other players, and nothing here touches the network.
 
+## Why a Lua layer
+
+splitpath-kerosene itself is C++, and every change to it means Visual Studio, a rebuild and a new `.asi`. The Lua layer
+is there so that most new features don't have to go through that:
+
+- **Fast to try things.** Edit a script, press **Reload Running Scripts**, and the change is in the game a moment later,
+  without restarting it. Timings and flags can be rows on the script's own page, so you can tune them while you play.
+- **No compiler needed.** A text editor is enough to write a script. The annotations in `lua\types\` give your editor
+  autocomplete and argument types for the API and every native.
+- **The whole game is reachable.** All 6,829 natives are in `natives.lua`, and `util.native` binds one that isn't there
+  yet, so a script can do what the game can do without waiting for a C++ feature.
+- **Easy to share.** A feature is one `.lua` file: drop it in `scripts\` and it shows up in the menu. Scripts only use
+  the API, not the mod's internals, and `util.api_version` tells a script which API it is running on, so a script
+  can keep working across updates of the mod.
+- **Safe by default.** Scripts run in a sandbox: they can only reach files in the mod's folder and can't run programs.
+  An error stops only that script (or only that callback) and is written to `ViceHook.log`. A script that doesn't
+  yield for 2 seconds is stopped, so it can't freeze the game.
+- **Each script on its own.** Every script has its own Lua state, its own switch, hotkeys, console and frame time
+  under **Manage Scripts**, and can be started or stopped without touching the others.
+
+The C++ side stays the place for things that need hooks or memory work, and for anything every user should have
+without installing a script.
+
 ## Using scripts
 
 - Put `.lua` files in `mods\splitpath-kerosene\scripts\`.
