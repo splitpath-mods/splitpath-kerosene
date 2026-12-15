@@ -13,7 +13,8 @@
 //   record +0x30   clothing: shirt, trousers (to +0x3B); +0x3C the weapon group: erasing it didn't take the weapon icon
 //                  away (a live check: a weapon in your hands in the area)
 //   record +0x70   the vehicle model the police saw, and a hash after it (empty on foot)
-//   record +0xC0   a count, twice (6 / 6, 7 / 7, 9 / 9)
+//   record +0xC0   a count, then a second one up to it: 6 / 1 and 6 / 5 while the stars are still on, 6 / 6,
+//                  7 / 7, 9 / 9 once only the heat is left (#113)
 //   record +0xD0   the heat tier, one of six hashes (1 DCE6E966 ... 6 9326A70C, the criminal-status tiers worldsmith by
 //                  worldsmithh lists), and 0x6B1418B5 after it
 //
@@ -140,7 +141,7 @@ bool isRecord(uintptr_t r, uint32_t* tier = nullptr) {
     memcpy(pair, b + kPairOff, 8);
     memcpy(&t, b + kTierOff, 4);
     memcpy(&tag, b + kTierOff + 4, 4);
-    if (head[1] != 1 || head[0] == 0 || head[0] > 255 || pair[0] != pair[1] || pair[0] == 0 || pair[0] > 255 ||
+    if (head[1] != 1 || head[0] == 0 || head[0] > 255 || pair[1] == 0 || pair[1] > pair[0] || pair[0] > 255 ||
         tag != kTierTag || !isTier(t))
         return false;
     if (tier) *tier = t;
@@ -294,20 +295,34 @@ void icons(const char* label) {
 }
 }  // namespace
 
+// Worker fiber: every record's heat level to 0, the known ones at once (the game ends the heat as soon as they're 0), then
+// any others the search finds. How many were cleared; *top the highest heat level among them. -1: not game build 1.0.2.1.
+// Clear Heat runs it as its own job; Clear Wanted Level (0.12.1, from Syarx's #85) runs it after the stars.
+int clearNow(int* top) {
+    *top = 0;
+    if (getGameVersion() != KEROSENE_GAME_BUILD) return -1;
+    const bool wasBusy = g_busy;  // the UI fiber leaves the records alone while it's set (tick)
+    g_busy = true;
+    int cleared = 0;
+    auto clear = [&](uintptr_t r) {
+        uint32_t tier = 0;
+        if (isRecord(r, &tier) && swap32(r + kTierOff, tier, 0)) { ++cleared; *top = std::max(*top, tierOf(tier)); }
+    };
+    for (const Rec& r : g_recs) clear(r.at);
+    uintptr_t found[kMaxRecords];
+    const int n = find(found, kMaxRecords);
+    for (int i = 0; i < n; ++i) clear(found[i]);
+    forgetGone();
+    g_busy = wasBusy;
+    util::log("heat: %d record(s) cleared (highest heat level %d)", cleared, *top);
+    return cleared;
+}
+
 void clearHeat() {
     if (!supported()) return;
     start("Clearing the heat", [] {
-        int cleared = 0, top = 0;
-        auto clear = [&](uintptr_t r) {
-            uint32_t tier = 0;
-            if (isRecord(r, &tier) && swap32(r + kTierOff, tier, 0)) { ++cleared; top = std::max(top, tierOf(tier)); }
-        };
-        for (const Rec& r : g_recs) clear(r.at);  // the known ones at once: the game ends the heat as soon as they're 0
-        uintptr_t found[kMaxRecords];
-        const int n = find(found, kMaxRecords);   // and any others
-        for (int i = 0; i < n; ++i) clear(found[i]);
-        forgetGone();
-        util::log("heat: %d record(s) cleared (highest heat level %d)", cleared, top);
+        int top = 0;
+        const int cleared = clearNow(&top);
         if (cleared) util::notify(cleared == 1 ? "Heat cleared (%d police record, heat level %d)" : "Heat cleared (%d police records, heat level %d)", cleared, top);
         else util::notify("No heat to clear");
     });

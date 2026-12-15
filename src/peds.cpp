@@ -85,7 +85,7 @@ void becomeModel(uint64_t key, const std::string& label, int look) {
         if (r != 0) return;  // worn, or refused with a notice (never become the model behind the person's back)
         util::log("wear look: %s: %s; becoming it instead", label.c_str(), why.c_str());
         util::notify(i18n::tr("%s can't be worn as a look (%s): you became %s instead. Missions and the phone need Restore Original Character").c_str(),
-                     label.c_str(), why.c_str(), label.c_str());
+                     label.c_str(), i18n::tr(why).c_str(), label.c_str());
     }
     if (look > 0) return wardrobe::becomeInLook(key, look);
     if (!game::setPlayerModel(key)) return util::notify("The game didn't switch to %s (ViceHook.log)", label.c_str());
@@ -112,7 +112,20 @@ void restoreOriginal() {
         // Lucia wearing a character's look (Wear Their Look, kept across loads). Restore undoes both.
         const bool model = game::restorable();
         const bool look = wearlook::anyWorn();  // a look worn now, or one the game may still put back (the way-back guard)
-        if (!model && !look) return util::notify("You're already your own character");
+        // 0.12.0 (#149, discussion #140): "your own character" with no head or body isn't done: the restore failsafe
+        auto already = [] {
+            if (failsafe::broken()) return (void)failsafe::restoreNow(-1, false);
+            // 0.12.0: you're Jason or Lucia, so there's nothing to undo; say how to play the other one (a save made after
+            // Match Body swapped you in an earlier build loads you as the other lead, with nothing remembered to undo)
+            const int l = game::lead();
+            if (l >= 0)
+                util::notify(i18n::tr("You're already your own character, %s. To play %s: Player > Jason & Lucia > Swap Character").c_str(),
+                             i18n::tr(l ? "Jason" : "Lucia").c_str(), i18n::tr(l ? "Lucia" : "Jason").c_str());
+            else util::notify("You're already your own character");
+        };
+        // 0.12.0: Match Body swapped you into the other lead for a look: Restore swaps you back too
+        const bool swapped = game::swappedFrom() >= 0 && game::swappedFrom() != game::lead();
+        if (!model && !look && !swapped) return already();
         if (model) {
             std::string why;
             if (!game::restoreOriginal(&why)) {
@@ -122,8 +135,11 @@ void restoreOriginal() {
         }
         std::string who;
         const int off = look ? wearlook::takeOff(&who) : 0;
-        if (!model && off == 0) return util::notify("You're already your own character");
-        if (off >= 0) util::notify("You're yourself again");  // -1: takeOff said what the game is doing
+        if (off < 0) return ui::refresh();  // a piece of the look stayed: takeOff said what the game is doing; no swap yet
+        const bool hadSwap = game::swappedFrom() >= 0 && game::swappedFrom() != game::lead();
+        if (hadSwap && !wearlook::swapBackSaying()) return ui::refresh();  // couldn't swap back now: said why
+        if (!model && off == 0 && !hadSwap) return already();
+        if (!hadSwap) util::notify("You're yourself again");  // a swap back says it itself
         ui::refresh();
     });
     if (!posted) g_restoring = false;
@@ -187,8 +203,8 @@ bool testIsAnimal(uint64_t key) { return animalModel(key); }
 // Restore Original Character brings you back (game::playAsNpc). The NPC stays in the world afterwards.
 void playAs(const Ped& target) {
     jobs::post("Switching to an NPC", [target] {
-        if (const char* blocked = game::npcSwitchBlocked()) return util::notify("%s", blocked);
-        if (const char* refused = game::npcRefused(target)) return util::notify("%s", refused);
+        if (const char* blocked = game::npcSwitchBlocked()) return util::notify("%s", i18n::tr(blocked).c_str());
+        if (const char* refused = game::npcRefused(target)) return util::notify("%s", i18n::tr(refused).c_str());
         const std::string name = models::prettyName(nameOf(game::modelOf(target)));
         if (!game::playAsNpc(target)) return util::notify("Couldn't switch to %s (ViceHook.log)", name.c_str());
         becameNote(name);
@@ -337,13 +353,13 @@ void saveNpcTo(int slot, bool inspector) {
     if (!slot) return util::notify("All %d slots are full: open one and replace it, delete one, or Add More Slots", wardrobe::savedNpcSlots());
     std::string why;
     const Ped p = saveCandidate(inspector, &why);
-    if (!p.valid()) return util::notify("%s", why.c_str());
+    if (!p.valid()) return util::notify("%s", i18n::tr(why).c_str());
     g_saving = true;
     if (!jobs::post("Saving an NPC", [p, slot] {
             std::string what;
             const bool ok = wardrobe::saveNpc(p, slot, &what);
             g_saving = false;
-            if (!ok) return util::notify("%s", what.c_str());
+            if (!ok) return util::notify("%s", i18n::tr(what).c_str());
             util::notify("Saved NPC %d: %s", slot, what.c_str());
             ui::refresh();
         }))
@@ -386,7 +402,7 @@ void buildSavedNpcs() {
         for (int i = 1, most = wardrobe::savedNpcSlots(); i <= most; ++i) {
             if (!wardrobe::savedNpcModel(i)) continue;
             m.link(wardrobe::savedNpcLabel(i), g_npcPage, wardrobe::savedNpcSummary(i) +
-                   ". Select: spawn them, become them, replace or delete. Right: spawn them now.", [i] { g_npcOpen = i; })
+                   i18n::tr(". Select: spawn them, become them, replace or delete. Right: spawn them now."), [i] { g_npcOpen = i; })
                 .right([i] { spawnSavedNpc(i); }, "Spawn")
                 .val([i] { return util::fmt("Slot %d", i); });
         }
@@ -710,7 +726,7 @@ int buildMenu() {
         m.info("Good to Know", "Each of Jason and Lucia keeps their own look, and it comes back after loading a save. While "
                "you wear a look, the Wardrobe's clothes are paused (Revert first); Take Off Everything still works. A child's "
                "look, or one made for a much bigger body, can still look off: it's built for its own model's size.",
-               [] { return std::string("EXP"); });
+               [] { return i18n::tr("EXP"); });
     };
     int changer = ui::create("Choose a Model", "model_changer");
     g_changerMenu = changer;
@@ -741,6 +757,10 @@ int buildMenu() {
         .action("Restore Original Character", "Back to your own story character, exactly as you were: from a model or an NPC "
                 "you took over (where you stand now, beside the NPC), and out of a character's look (Wear Their Look) with "
                 "nothing of it left on you. After a restart or a reloaded save too.", [] { restoreOriginal(); })  // also takes a worn look off (wearlook::takeOff, 0.11.0)
+        .link("Restore Character (Failsafe)", failsafe::buildMenu(), "When nothing else brings Jason or Lucia back (invisible, no head "
+              "or body, a look the game keeps putting back): their restore point, kept by splitpath-kerosene when the session started and before "
+              "your first change, put back whole. Restore Both Characters puts both back as they were.")
+        .markNew("0.12.0")
         .link("Choose a Model", changer, "Become any ped the game accepts: story characters, police, gangs, animals and more, by "
               "category or by name.")
         .link("Story Characters", g_charMenu, "Jason, Lucia and the other persistent story characters: spawn them or become them.")
@@ -836,11 +856,15 @@ int buildMenu() {
                 continue;
             }
             int ci = int(c);
-            m.link(cats[c].name, g_catMenu, util::fmt(spawn ? "%d peds. Select one to spawn it in front of you." : "%d models.", n), [ci, spawn] {
+            // 0.12.1: the game's category name in the menu's language (name.category.*, as its page title already was;
+            // the 18 categories 0.12.0 added had only that, so their links stayed English), known by its English name.
+            m.link(i18n::name("category", cats[c].name, cats[c].name), g_catMenu,
+                   util::fmt(spawn ? "%d peds. Select one to spawn it in front of you." : "%d models.", n), [ci, spawn] {
                  g_cat = ci;
                  g_spawnHere = spawn;
                  ui::get(g_catMenu).filter.clear();
              })
+                .saveAs(cats[c].name)
                 .val([n] { return util::fmt("%d", n); });
         }
         m.toggle("Show Rejected Models", &g_showRejected, "Also list names the game rejected (they can't be used).", [] { ui::refresh(); })
@@ -946,7 +970,7 @@ int buildMenu() {
     ui::get(g_animalCtlMenu).rebuild = [](ui::Menu& m) { animals::rows(m); };
     ui::get(g_searchMenu).rebuild = [](ui::Menu& m) {
         m.action("Search...", "Type part of a model name, e.g. \"police\" or \"shark\".", [] { search(g_searchMenu); })
-            .val([] { return ui::get(g_searchMenu).filter.empty() ? std::string("(type)") : "\"" + ui::get(g_searchMenu).filter + "\""; });
+            .val([] { return ui::get(g_searchMenu).filter.empty() ? i18n::tr("(type)") : "\"" + ui::get(g_searchMenu).filter + "\""; });
         if (ui::get(g_searchMenu).filter.empty()) return;
         std::vector<int> all(models::list(models::PEDS).size());
         for (size_t i = 0; i < all.size(); ++i) all[i] = int(i);
@@ -991,6 +1015,10 @@ void tick(double now) {
     limitsNotice(model);
     phoneGuardPoll(model);
 }
+
+// Spawn by Hash (0.12.0): the Ped Spawner's spawn and Model Changer's change, by key.
+void spawnKey(uint64_t key, const std::string& label) { spawnBeside(key, label); }
+void becomeKey(uint64_t key, const std::string& label) { become(key, label); }
 
 void spawnNamed(const std::string& nameOrKey) {
     std::string s = util::trim(nameOrKey);

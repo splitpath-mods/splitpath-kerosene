@@ -2,16 +2,40 @@
 //
 // Every option here uses the natives and the re-apply rhythm ViceMenu ships with (tried in game on
 // 2026-11-30): the game's own scripts set these states back, so toggles are re-applied every 500 ms
-// (move rate and No Ragdoll every frame) and switching one off applies the "off" value once.
+// (move rate, No Ragdoll and No Vehicle Ejection every frame) and switching one off applies the "off" value once.
 //
 // No Ragdoll (0.10.0): held every frame, every ragdoll cause blocked, and the high-fall recovery, by lemonteaau
-// (github.com/lemonteaau, pull request #16).
+// (github.com/lemonteaau, pull request #16). No Vehicle Ejection (0.12.1): TRYINGTHINGSYO (pull request #161), first
+// proposed by menger288 (pull request #107).
 #include "kerosene.h"
 
 namespace player {
 namespace {
 State S;
 double g_nextSlow = 0;
+
+// Everyone Ignores You and Police Ignore You (0.12.1, issue #207 by justAnameIG: people still spotted you and fought).
+// The two natives are PLAYER natives: in GTA V they take the player's index, while the NativeDB lists an entity, and
+// splitpath-kerosene passed your ped, so the game may well have ignored the call (GET_PLAYER_WANTED_LEVEL is the same: it works
+// only with the index, engine_vicehook.cpp). Both forms are sent now; the wrong one names no player or ped and does
+// nothing. And a person already fighting you when it goes on (or who starts anyway) is made to stop: whoever is in
+// combat with you nearby has its tasks cleared and you taken off its list of targets, twice a second.
+void setIgnore(uint64_t native, const Ped& p, bool on) {
+    vh::invoke<void>(native, p, on ? TRUE : FALSE);              // as before: your ped
+    vh::invoke<void>(native, game::player(), on ? TRUE : FALSE);  // the player's index, as GTA V's
+}
+constexpr uint64_t kEveryoneIgnore = 0x76DA47ADCB9CF589ull, kPoliceIgnore = 0x3CDC5451252F7504ull;
+int g_calmed = 0;
+void stopFights(const Ped& me, bool policeOnly) {
+    for (const Ped& q : game::nearbyPeds(120.f, 48)) {
+        if (!PED::IS_PED_IN_COMBAT(q, me) || bodyguards::isBodyguard(q)) continue;
+        if (policeOnly && PED::GET_PED_RELATIONSHIP_GROUP_HASH(q) != util::joaat("COP")) continue;
+        PED::_REMOVE_TARGET(q, me);
+        TASK::CLEAR_PED_TASKS(q, FALSE, FALSE);
+        if (g_calmed++ == 0) util::log("player: %s: a ped fighting you was told to stop (logged once a session)",
+                                       policeOnly ? "Police Ignore You" : "Everyone Ignores You");
+    }
+}
 double g_lastTick = 0;  // Run Speed frame time
 int g_savedMaxWanted = -1;
 
@@ -179,6 +203,83 @@ void neverWantedChanged() {
     }
 }
 
+// Clear Wanted Level (0.12.1, from Syarx's pull request #85): the stars, then the heat, in one press, so the police
+// don't come back. Mid-chase CLEAR_PLAYER_WANTED_LEVEL alone only came down to 5: the police still had the crime; Never
+// Wanted on and off got to 0 (research/wanted/NOTES.md). So the stars are held at 0 the way Never Wanted holds them (the
+// cap at 0, cleared every frame) for a moment, then the cap goes back; a level that comes back is held once more, then
+// said. The heat after a chase (the red stars under the minimap) is the Heat page's: every police record's heat level to 0
+// (heat.cpp, checked in game, #62 and #114). #85 cleared it with worldsmith's calls (incident, law records, the five
+// kinds of heat, criminal status, police reports); #62's notes found that whole sequence changes nothing on 1.0.2.1, and
+// none of those calls is made when the game ends a heat itself, so they're left out.
+constexpr double kStarsHold = 1.0;   // seconds the cap stays at 0
+constexpr double kStarsWatch = 1.5;  // seconds the level is watched after the cap is back
+int g_holdCap = -1;                  // the cap to put back while the stars are held (-1: not holding)
+int g_clearRun = 0;                  // bumped by Turn Everything Off / Unload: a press in progress stops there
+void stopClearWanted(const Ped& p) {  // Turn Everything Off, Unload: the cap back now, and the press stops
+    ++g_clearRun;
+    if (g_holdCap < 0) return;
+    if (!S.neverWanted) {  // Never Wanted switched on meanwhile keeps its own cap of 0
+        PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, FALSE);
+        PLAYER::SET_MAX_WANTED_LEVEL(g_holdCap);
+    }
+    g_holdCap = -1;
+}
+// Worker fiber: the stars to 0 and kept there. The level left at the end (0: cleared).
+int dropStars(const Ped& p, int run) {
+    if (S.neverWanted) return 0;  // its tick holds them at 0 already
+    const int cap = PLAYER::GET_MAX_WANTED_LEVEL();
+    for (int round = 0; round < 2 && run == g_clearRun; ++round) {
+        g_holdCap = cap > 0 ? std::min(cap, 5) : 5;  // sixCapOff ran first: a 6 is never put back
+        PLAYER::SET_MAX_WANTED_LEVEL(0);
+        PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, TRUE);
+        for (const double until = util::now() + kStarsHold; util::now() < until && game::exists(p) && g_holdCap >= 0;) {
+            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
+            WAIT(0);
+        }
+        if (run != g_clearRun) break;  // Turn Everything Off put the cap back already
+        PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, FALSE);
+        if (!S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(g_holdCap);
+        g_holdCap = -1;
+        int lv = 0;
+        for (const double until = util::now() + kStarsWatch; util::now() < until && game::exists(p);) {
+            if ((lv = PLAYER::GET_PLAYER_WANTED_LEVEL(p)) > 0 || S.neverWanted) break;
+            WAIT(100);
+        }
+        if (lv == 0 || S.neverWanted) return 0;
+        util::log("player: Clear Wanted Level: the stars came back at %d after round %d", lv, round + 1);
+    }
+    return PLAYER::GET_PLAYER_WANTED_LEVEL(p);
+}
+void clearWanted() {
+    sixCapOff();
+    if (g_lockWanted) g_lockedWanted = 0;
+    jobs::post("Clearing your wanted level", [] {
+        const Ped p = game::me();
+        if (!game::exists(p)) return;
+        const int before = PLAYER::GET_PLAYER_WANTED_LEVEL(p);
+        const int run = g_clearRun;
+        const int left = dropStars(p, run);
+        if (run != g_clearRun) return util::log("player: Clear Wanted Level stopped (Turn Everything Off or Unload)");
+        int top = 0;
+        int heat = heat::clearNow(&top);
+        if (heat == 0 && before > 0 && left == 0) {  // the search may start as the stars go: once more, a moment later
+            WAIT(1500);
+            heat = heat::clearNow(&top);
+        }
+        util::log("player: Clear Wanted Level: stars %d -> %d, %d heat record(s) cleared (heat level %d)", before, left, heat, top);
+        if (left > 0)
+            return util::notify("The stars came back at %d: the police still have the crime. Never Wanted ends it for good", left);
+        if (heat > 0 && before == 0)  // only the heat was left: the Heat page's own words
+            util::notify(heat == 1 ? "Heat cleared (%d police record, heat level %d)" : "Heat cleared (%d police records, heat level %d)", heat, top);
+        else if (heat > 0)
+            util::notify(heat == 1 ? "Wanted level and heat cleared (%d police record, heat level %d)"
+                                   : "Wanted level and heat cleared (%d police records, heat level %d)", heat, top);
+        else if (heat < 0) util::notify("Wanted level cleared (clearing the heat needs game build 1.0.2.1)");
+        else if (before > 0) util::notify("Wanted level cleared");
+        else util::notify("No wanted level or heat to clear");
+    });
+}
+
 // Lock Wanted Level: the level is set back within a second when it moves. Never Wanted wins over it.
 void wantedLockTick(const Ped& p, double now) {
     if (!g_lockWanted || S.neverWanted || now < g_nextWantedLock) return;
@@ -337,9 +438,10 @@ std::vector<std::string> cashLabels() {
     for (int64_t a : kCashSteps) v.push_back(money(a));
     return v;
 }
-bool g_lockCash = false, g_lockBuck = false, g_refilling = false;
+bool g_lockCash = false, g_lockBuck = false, g_refilling = false, g_buckRefilling = false;
 int64_t g_lockedCash = -1, g_lockedBuck = -1;
-double g_nextMoneyLock = 0;
+double g_nextMoneyLock = 0, g_nextBuckRefill = 0;
+bool g_buckBusy = false;  // Add / Set BuckMe queued or running: more presses wait for it instead of paying in twice
 int64_t walletNow() {  // your story character's wallet, -1 when it can't be read (or holds no cash item)
     uint64_t g[2] = {};
     uint32_t q = 0;
@@ -372,18 +474,27 @@ std::string buckText() {
     int64_t all[4] = {};
     return s_text = wallet::balances(all) == wallet::Result::Ok ? money(all[1]) : i18n::tr("n/a");
 }
+// Add / Set BuckMe (0.12.0, issue #53): paid in through the game's own transaction, as a deposit, so the money can be spent,
+// withdrawn and moved to family savings (realKarasu's #98, with Storm's #125). A job: it waits for the game to book it. Set
+// only raises the balance to the amount (the game takes money out only through a spend or a transfer).
 void buckChange(bool absolute) {
     const int64_t amount = kBuckSteps[std::max(0, std::min(g_buckIdx, int(sizeof kBuckSteps / sizeof *kBuckSteps) - 1))];
-    int64_t before = 0, after = 0;
-    const wallet::Result r = absolute ? wallet::set(amount, &before, &after, wallet::Bucket::Bank)
-                                      : wallet::add(amount, &before, &after, wallet::Bucket::Bank);
-    if (r == wallet::Result::Ok) {
+    if (g_buckBusy) return util::toast("BuckMe is being paid in...");
+    g_buckBusy = true;
+    const bool posted = jobs::post("Paying into BuckMe", [amount, absolute] {
+        struct Done { ~Done() { g_buckBusy = false; } } done;
+        int64_t before = 0, after = 0;
+        const wallet::Result r = absolute ? wallet::topUpBank(amount, &before, &after) : wallet::creditBank(amount, &before, &after);
+        if (r == wallet::Result::AtLimit) return util::notify("BuckMe is already at %s", money(wallet::kBuckMeCap).c_str());
+        if (r == wallet::Result::Ok && absolute && after == before)
+            return util::notify("BuckMe is already at %s", money(after).c_str());
+        if (r != wallet::Result::Ok) return util::notify("BuckMe not changed: %s", i18n::tr(wallet::text(r)).c_str());
         if (g_lockBuck) g_lockedBuck = std::max(g_lockedBuck, after);
         util::notify("BuckMe %s -> %s. The game's bank screens show it once you open them", money(before).c_str(), money(after).c_str());
-        if (after < before + amount && !absolute) util::notify("BuckMe holds at most %s here", money(wallet::kBuckMeCap).c_str());
-    }
-    else if (r == wallet::Result::AtLimit) util::notify("BuckMe is already at %s", money(wallet::kBuckMeCap).c_str());
-    else util::notify("BuckMe not changed: %s", wallet::text(r));
+        const int64_t wanted = absolute ? std::min(amount, wallet::kBuckMeCap) : std::min(before + amount, wallet::kBuckMeCap);
+        if (after < wanted) util::notify("That's all BuckMe holds for now: the game's limit for it grows with the story");
+    });
+    if (!posted) g_buckBusy = false;
 }
 // Add Cash (0.10.1): the game pays the character you control (a job: it waits for the game to book it). It works from $0,
 // and for an NPC or model you play as that has a wallet of its own. Where that can't run, the wallet's own change.
@@ -402,7 +513,7 @@ void addCash() {
         } else if (r == wallet::Result::AtLimit) {
             util::notify("The wallet is already at %s, the most it holds", money(wallet::kWalletCap).c_str());
         } else {
-            util::notify("Cash not changed: %s", wallet::text(r));
+            util::notify("Cash not changed: %s", i18n::tr(wallet::text(r)).c_str());
         }
     });
 }
@@ -414,7 +525,7 @@ void cashChange(bool absolute) {
         util::notify("Cash %s -> %s. The game shows it after your next purchase or shop visit", money(before).c_str(), money(after).c_str());
         if (after < before + amount && !absolute) util::notify("The wallet holds at most %s; bigger purchases come out of your BuckMe account", money(wallet::kWalletCap).c_str());
     }
-    else util::notify("Cash not changed: %s", wallet::text(r));
+    else util::notify("Cash not changed: %s", i18n::tr(wallet::text(r)).c_str());
     if (r == wallet::Result::Ok) noteCashChanged();
 }
 
@@ -446,13 +557,69 @@ void moneyLockTick(double now) {
                 g_refilling = false;
         }
     }
-    if (g_lockBuck && g_lockedBuck >= 0) {
+    // BuckMe (0.12.0): what was spent is paid back in through the game's transaction (writing the number made the game refuse
+    // bank transactions), as a job, one at a time; after a refill that didn't take, it waits 10 s before trying again, so a
+    // payment the game books late is never paid twice. Only as your story character (its account is the one read).
+    if (g_lockBuck && g_lockedBuck >= 0 && !g_buckRefilling && !g_buckBusy && now >= g_nextBuckRefill && !game::transformed() &&
+        wallet::bankCreditSupported()) {
         const int64_t b = buckNow();
         if (b >= 0 && b < g_lockedBuck) {
-            util::log("player: BuckMe %lld while locked: back to %lld", (long long)b, (long long)g_lockedBuck);
-            wallet::add(g_lockedBuck - b, nullptr, nullptr, wallet::Bucket::Bank);
+            g_buckRefilling = jobs::post("Refilling locked BuckMe", [] {
+                struct Done { ~Done() { g_buckRefilling = false; } } done;
+                const int64_t b2 = buckNow();
+                if (!g_lockBuck || b2 < 0 || b2 >= g_lockedBuck) return;
+                int64_t after = b2;
+                const wallet::Result r = wallet::creditBank(g_lockedBuck - b2, nullptr, &after);
+                util::log("player: BuckMe %lld while locked on %lld: now %lld (%s)", (long long)b2, (long long)g_lockedBuck, (long long)after, wallet::text(r));
+                if (r == wallet::Result::AccountFull || (r == wallet::Result::Ok && after < g_lockedBuck))
+                    g_lockedBuck = after;  // no more than the account holds now
+                if (r != wallet::Result::Ok) g_nextBuckRefill = util::now() + 10.0;
+            });
         }
     }
+}
+
+// No Vehicle Ejection (0.12.1, from TRYINGTHINGSYO's #161; menger288's #107 proposed it first): a crash throws you off a
+// motorcycle or bicycle even with No Ragdoll on (being knocked off a vehicle isn't a ragdoll). SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE
+// with GTA V's values, checked in game on 1.0.2.1 by both (Vodka): 1 never, 0 the game's default (#161 read the handler,
+// RVA 0x4BF8DA0: the two-cell ped and an int mode). Bodyguards already use 1 (resistKnockdown). Held every frame while
+// you ride, as rider or passenger, since getting on a bike or a mission may set it back; given back (0) once when you get
+// off, switch character, or switch it off. Nothing else is touched: no reseating, teleport, task or velocity.
+// Changes from #161 on merge: whether a vehicle is a bike by splitpath-kerosene's list is worked out once per vehicle (it was a
+// search of the list every frame in a car); a bike listed under another category (a police motorcycle) counts too.
+constexpr int kKnockOffDefault = 0, kKnockOffNever = 1;
+Ped g_protectedRider;
+Vehicle g_bikeVeh;           // the last vehicle looked up in splitpath-kerosene's list...
+bool g_bikeVehIs = false;    // ...and whether it's listed as a motorcycle or bicycle
+
+bool ejectionSupported() {
+    static const bool ok = getGameVersion() == KEROSENE_GAME_BUILD && game::nativeOk(0xE4B883B7859ACA96ull);
+    return ok;
+}
+// A model splitpath-kerosene lists under Motorcycles & Bicycles (any listing of it: a model can be under several categories).
+bool bikeModel(uint64_t key) {
+    for (const models::Model& m : models::list(models::VEHICLES))
+        if (m.key == key && m.category == "Motorcycles & Bicycles") return true;
+    return false;
+}
+bool ridingBike(const Ped& p) {
+    // The game's own answer first (IS_PED_ON_ANY_BIKE, inferred in the NativeDB), then the model, for a seat it doesn't count.
+    if (game::nativeOk(0x94C74948338D2A83ull) && PED::IS_PED_ON_ANY_BIKE(p)) return true;
+    const Vehicle v = PED::GET_VEHICLE_PED_IS_USING(p, FALSE);
+    if (!v.valid()) return false;
+    if (v != g_bikeVeh) {
+        g_bikeVeh = v;
+        g_bikeVehIs = bikeModel(game::modelOf(v));
+    }
+    return g_bikeVehIs;
+}
+// rider: the ped to hold on (none: nobody). The one held before gets the game's default back once.
+void protectRider(const Ped& rider) {
+    if (rider != g_protectedRider) {
+        if (g_protectedRider.valid() && game::exists(g_protectedRider)) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(g_protectedRider, kKnockOffDefault);
+        g_protectedRider = rider;
+    }
+    if (rider.valid()) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(rider, kKnockOffNever);
 }
 
 // No Ragdoll. SET_PED_CAN_RAGDOLL alone, re-applied every half second, didn't keep you on your feet: at six stars
@@ -613,6 +780,7 @@ struct Jump {
     float dx = 0.f, dy = 0.f;  // Jump Forward: the way you're heading at the take-off (unit)
     bool touched = false;      // back on the ground once: from then on only the landing's protection, no push
     bool readyAgain = false;   // on the ground after it and no longer jumping: the next jump is a new super jump
+    bool blasted = false;      // Explosive Landing (0.12.1): this landing's blast went off (once, whatever the frame time)
 };
 Jump g_jump;
 
@@ -645,7 +813,7 @@ void jumpStart(Jump& j, const Ped& p) {
     j.hx = j.hy = 0.f;
     j.carry = false;
     j.blocked = 0;
-    j.touched = j.readyAgain = false;
+    j.touched = j.readyAgain = j.blasted = false;
     {  // the way you're heading: where you're moving, or where you face when standing
         const Vector3 v0 = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, p, FALSE);
         const float h0 = std::hypot(v0.x, v0.y);
@@ -657,6 +825,30 @@ void jumpStart(Jump& j, const Ped& p) {
     j.last = game::coords(p);
     j.topZ = j.last.z;
     jumpProtect(p, true);
+}
+
+// Explosive Landing (0.12.1, from Gamen0ut's #138, asked for in Randomx6hype's #126): a super jump's touchdown sets off a
+// blast at your feet, bigger with the Jump Height setting (2 m: a small one; from 8 m a ring of smaller ones around it, 3
+// to 8 of them, 2.5 to 7.5 m out). You're still under the jump's protection then (can't be hurt, can't ragdoll, for a
+// second after landing), so only what's around you takes it. Type 0 is the blast Explosive Rounds use; the ring is silent
+// and doesn't shake the camera again. Changed from #138: the main blast goes off at your feet (the ped's origin is about
+// a metre above them), not on the first surface the game finds from 1 km up, which under a roof, a bridge or a tree was
+// the roof over you; a ring blast takes the ground under its spot only near your feet's height (else your feet's height).
+constexpr float kFeet = 1.0f;  // the ped's origin over the soles (1.03 m standing, lab sbxtest jump)
+int landingBlast(const Vector3& at, float height) {
+    const float h = std::max(2.f, std::min(50.f, height)), feet = at.z - kFeet;
+    const float scale = 0.5f + h / 10.f, shake = std::min(3.f, 0.5f + h / 20.f);
+    FIRE::ADD_EXPLOSION(game::vec(at.x, at.y, feet), 0, scale, TRUE, FALSE, shake);
+    const int ring = h >= 8.f ? std::min(8, 3 + int(h / 10.f)) : 0;
+    const float r = 1.5f + h * 0.12f;
+    for (int i = 0; i < ring; ++i) {
+        const float a = 6.2831853f * float(i) / float(ring), x = at.x + r * std::cos(a), y = at.y + r * std::sin(a);
+        float gz = 0.f;
+        const float z = game::groundZ(game::vec(x, y, at.z), &gz) && gz > feet - 3.f && gz < feet + 1.5f ? gz : feet;
+        FIRE::ADD_EXPLOSION(game::vec(x, y, z), 0, scale * 0.6f, FALSE, FALSE, 0.f);
+    }
+    util::log("super jump: explosive landing, %d blast(s), size %.1f, ring %.1f m", 1 + ring, scale, ring ? r : 0.f);
+    return 1 + ring;
 }
 
 void superJump(const Ped& p, float height, float dt) {
@@ -740,6 +932,11 @@ void superJump(const Ped& p, float height, float dt) {
     // once the game has stopped calling it a jump on the ground, so one long jump can't take off twice.
     if (!PED::IS_PED_JUMPING(p)) j.readyAgain = true;
     else if (j.readyAgain) { jumpStart(j, p); return; }
+    // The first frame on the ground after a fall of 1.5 m or more (not a hop onto a ledge): the blast, once a landing.
+    if (!j.blasted && j.landed == 0.f && S.explosiveLanding && j.topZ - at.z >= 1.5f) {
+        j.blasted = true;
+        landingBlast(at, height);
+    }
     if (j.landed == 0.f && j.topZ - at.z >= 3.5f) {  // touchdown from high up: no high-fall flailing, no ragdoll
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
         ENTITY::SET_ENTITY_VELOCITY(p, game::vec(0.f, 0.f, 0.f));
@@ -752,14 +949,15 @@ void superJump(const Ped& p, float height, float dt) {
 
 
 void applyOffs(const State& b) {
+    if (b.noVehicleEjection && !S.noVehicleEjection) protectRider(Ped{});  // whoever was held: the game's default again
     Ped p = game::me();
     if (!p.valid()) return;
     if (b.god && !S.god) { ENTITY::SET_ENTITY_INVINCIBLE(p, FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, TRUE); }
     if (b.superJump && !S.superJump) jumpEnd();
     if (b.invisible && !S.invisible) ENTITY::SET_ENTITY_VISIBLE(p, TRUE);
     if (b.freeze && !S.freeze) ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
-    if (b.policeIgnore && !S.policeIgnore) PLAYER::SET_POLICE_IGNORE_PLAYER(p, FALSE);
-    if (b.everyoneIgnore && !S.everyoneIgnore) PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, FALSE);
+    if (b.policeIgnore && !S.policeIgnore) setIgnore(kPoliceIgnore, p, false);
+    if (b.everyoneIgnore && !S.everyoneIgnore) setIgnore(kEveryoneIgnore, p, false);
     if (b.noRagdoll && !S.noRagdoll) {
         letGo(p);
         if (g_heldPed.valid() && g_heldPed != p && game::exists(g_heldPed)) letGo(g_heldPed);
@@ -772,6 +970,8 @@ void applyOffs(const State& b) {
 }
 
 void reset() {
+    trainingMenu::reset();
+    stopClearWanted(game::me());  // a Clear Wanted Level in progress
     State before = S;
     S = State{};
     applyOffs(before);
@@ -818,6 +1018,39 @@ std::string focusText() {
 double g_nextFocus = 0;
 }  // namespace
 
+namespace {
+// Swap Character (0.12.0): control into the other lead where you stand (game::switchLead, the swap Match Body uses). One
+// at a time: more presses while it runs wait for it. When Match Body had swapped you, this is the swap back, and it's
+// forgotten (game::swapBack).
+bool g_swapping = false;
+void swapCharacter() {
+    if (g_swapping) return util::toast("%s", i18n::tr("Swapping character...").c_str());
+    if (game::transformed())
+        return util::notify("%s", i18n::tr("You're playing as a model: Restore Original Character first, then swap").c_str());
+    const int l = game::lead();
+    if (l < 0) return util::notify("%s", i18n::tr("Swap Character works as Jason or Lucia").c_str());
+    g_swapping = true;
+    util::toast("%s", i18n::tr("Swapping character...").c_str());
+    const bool posted = jobs::post("Swapping character", [l] {
+        struct Done { ~Done() { g_swapping = false; } } done;
+        const char* to = l ? "Lucia" : "Jason";
+        std::string why;
+        const bool undo = game::swappedFrom() == 1 - l;  // Match Body had swapped you here: this swaps back
+        const bool ok = undo ? game::swapBack(&why) > 0 : game::switchLead(l == 0, &why);
+        if (!ok) {
+            if (why.empty()) why = i18n::tr("the game didn't switch");
+            util::notify(i18n::tr("Couldn't swap to %s: %s. Try on foot, outside a vehicle or mission").c_str(), i18n::tr(to).c_str(), why.c_str());
+        } else {
+            util::notify(i18n::tr("You're %s now. A save keeps you as %s: swap back first if this part of the story is %s's").c_str(),
+                         i18n::tr(to).c_str(), i18n::tr(to).c_str(), i18n::tr(l ? "Jason" : "Lucia").c_str());
+        }
+        ui::refresh();
+    });
+    if (!posted) g_swapping = false;
+}
+}  // namespace
+void testSwap() { swapCharacter(); }  // the simulator: Swap Character, as the row does
+
 int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
     int id = ui::create("Player", "player");
     // Each toggle remembers the state before the change so applyOffs() can undo exactly that.
@@ -857,9 +1090,10 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
         .link("Animations", animsM, "Every scenario animation in the game (dance, smoke, sit, lean, phone, workout...), on you or "
               "the peds around you.")
         .link("First Person", firstPersonM, "The game's own first-person view, also in vehicles (hotkey: Settings > Hotkeys).")
-        .val([] { return std::string(firstperson::on() ? "On" : "Off"); })
+        .val([] { return i18n::tr(firstperson::on() ? "On" : "Off"); })
         .link("Cash & Bank", cashM, "Your wallet and your BuckMe bank balance: see them, add to them, set the wallet.")
-        .link("Jason & Lucia", storyM, "Their Criminal Profile, their Relationship, and bringing the other one to you.");
+        .link("Jason & Lucia", storyM, "Their Criminal Profile, their Training Levels and fitness, their Relationship, and "
+              "bringing the other one to you.");
     // ---- Health & Abilities ----
     ui::get(abilitiesM)
         .toggle("Fast Health Regeneration", &S.regen, "Your health refills by itself, fast: 1.5 s after the last hit, from empty to "
@@ -872,6 +1106,12 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
         .info("Armour", "Your armour now, and the most it holds: \"none\" without armour.", armourText)
         .markNew("0.11.0")
         .toggle("No Ragdoll", &S.noRagdoll, "You don't fall over when hit, explosions included.", changed(&State::noRagdoll))
+        .toggle("No Vehicle Ejection", &S.noVehicleEjection,
+                "Stay on motorcycles and bicycles in a crash, as rider or passenger. You can still get off normally.",
+                changed(&State::noVehicleEjection))
+        .markNew("0.12.1");
+    if (!ejectionSupported()) ui::get(abilitiesM).na();
+    ui::get(abilitiesM)
         .toggle("Unlimited Stamina", &S.stamina, "Sprint forever.")
         .toggle("Unlimited Focus", &S.focus, "The Focus meter (the bar behind slow motion while you aim) never runs out: it's topped "
                 "up four times a second, so slow motion lasts as long as you aim. For whoever you control, while their Focus is on "
@@ -898,14 +1138,22 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
         .toggle("Jump Forward (45\xC2\xB0)", &S.jumpForward, "Super jumps leave at 45 degrees, the way you're running (or facing): "
                 "as fast forward as up. You land about four times the jump height away (15 m: about 60 m).")
         .markNew("0.11.0")
+        .toggle("Explosive Landing", &S.explosiveLanding, "A super jump lands with an explosion at your feet, bigger the "
+                "higher the Jump Height (from 8 m, a ring of blasts around it). You're protected through the landing; "
+                "what's around you isn't.")
+        .exp()
+        .markNew("0.12.1")
         .toggle("Freeze Player", &S.freeze, "Locks your character in place.", changed(&State::freeze))
         .noSave();  // never frozen by itself at a game start (Remember Options)
     // ---- First Person ----
     firstperson::rows(ui::get(firstPersonM));
     // ---- Jason & Lucia ----
+    const int trainingM = trainingMenu::buildMenu();
     ui::get(storyM)
         .link("Criminal Profile", criminalM, "Jason's and Lucia's criminal profile, from Professional to Irredeemable: set it, "
               "fine-tune its score, or lock it.")
+        .link("Training Levels", trainingM, "Adjust strength, cardio, focus and progress for each character.")
+        .markNew("0.12.0")
         .link("Relationship", relationM, "Jason and Lucia's relationship, from 0 to 100: see it, set it past what the story "
               "allows, or lock it.")
         .val([] {
@@ -924,7 +1172,19 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
             if (!game::exists(o)) return util::notify("The other character is not available");
             game::teleport(o, game::offset(game::me(), 0, 2.5f, 0));
             util::notify("Brought the other character");
-        });
+        })
+        // 0.12.0: the swap itself, as a button. Before it the only way was Match Body (a look made for the other body), so
+        // a player Match Body swapped and who saved then loaded as the other lead and had nothing that swapped back
+        // (Bring Other Protagonist only moves them, and Lucia counts as "your own character" for Restore).
+        .action("Swap Character", "Swap to the other story character where you stand, as the game's own character swap "
+                "does: on foot, in free roam, when the story lets you switch. The one you leave stays beside you as your partner. "
+                "A save keeps whoever you play when you save, so swap back first if this part of the story is the other one's.",
+                [] { swapCharacter(); })
+        .val([] {
+            const int l = game::lead();
+            return l < 0 ? std::string("-") : i18n::tr(l ? "to Lucia" : "to Jason");
+        })
+        .markNew("0.12.0");
     // ---- Cash & Bank page ----
     // ---- Wanted Level page (0.10.1, Gamen0ut, pull request #58) ----
     ui::get(wantedM)
@@ -933,13 +1193,9 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
                 changed(&State::neverWanted))
         .toggle("Police Ignore You", &S.policeIgnore, "Police won't react to you.", changed(&State::policeIgnore))
         .rememberUnder("player")  // on the Player page before 0.11.0: its remembered value comes back here
-        .action("Clear Wanted Level", "Clears your current wanted level (and puts the usual 5-star cap back after 6 stars). During "
-                "a chase the police may still have the crime and come back at a lower level: Never Wanted ends it for good.", [] {
-            sixCapOff();
-            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(game::me());
-            if (g_lockWanted) g_lockedWanted = 0;
-            util::notify("Wanted level cleared");
-        })
+        .action("Clear Wanted Level", "Clears your wanted level and the heat after it (the police search, the red stars under the "
+                "minimap), so the police don't come back; in a chase the stars are held at 0 for a moment so they drop the "
+                "crime. Puts the usual 5-star cap back after 6 stars.", clearWanted)
         .integer("Stars", &S.wanted, 0, 6, 1, "%d", "Pick a level, then Set Wanted Level. 6 is the sixth star, above the game's "
                  "usual cap of 5, the way the game allows it at its highest level.")
         .action("Set Wanted Level", "Clears, then raises your wanted level to the stars above.", [] {
@@ -1005,13 +1261,18 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
             util::notify("Cash locked on %s", money(g_lockedCash).c_str());
         });
         if (ok) ui::get(cashM).exp(); else ui::get(cashM).na();
-        const char* buckTail = "Your bank balance is BuckMe plus any savings account; Add raises BuckMe. The row above shows the new balance at once; the "
-                               "game's bank screens catch up when you open them. At most $999,999,999. Works through the game's inventory code on game build 1.0.2.1 only.";
+        // 0.12.0 (#53): BuckMe is paid in through the game's own transaction; where that can't run (another game build), the rows
+        // are N/A rather than writing the number, which the game wouldn't let you spend and which blocks the bank until a reload.
+        std::string buckWhy;
+        const bool buckOk = wallet::bankCreditSupported(&buckWhy);
+        const char* buckTail = "The game books it as a deposit, so you can spend it, withdraw it and move it to family savings. The account's own "
+                               "limit grows with the story (at most $999,999,999 here). The game's bank screens catch up when you open them. Game build 1.0.2.1 only.";
         ui::get(cashM)
             .info("BuckMe", "Your bank balance as the game counts it (BuckMe plus any savings account), refreshed once a second. n/a while it can't be read.", buckText).exp()
             .list("BuckMe Amount", &g_buckIdx, buckLabels(), "The amount Add BuckMe adds to your BuckMe balance.").exp()
-            .action("Add BuckMe", ok ? i18n::tr("Adds the BuckMe Amount to your BuckMe balance.") + " " + i18n::tr(buckTail) : util::fmt("Not available: %s.", i18n::tr(why).c_str()), [] { buckChange(false); });
-        if (ok) ui::get(cashM).exp(); else ui::get(cashM).na();
+            .action("Add BuckMe", buckOk ? i18n::tr("Pays the BuckMe Amount into your story character's BuckMe account.") + " " + i18n::tr(buckTail)
+                                         : util::fmt("Not available: %s.", i18n::tr(buckWhy).c_str()), [] { buckChange(false); });
+        if (buckOk) ui::get(cashM).exp(); else ui::get(cashM).na();
         ui::get(cashM).toggle("Lock BuckMe", &g_lockBuck, "Keeps your BuckMe balance from going down: what you spend from it is put "
                               "back within a couple of seconds (money you earn stays). Add BuckMe raises the amount it keeps.", [] {
             if (!g_lockBuck) return;
@@ -1019,16 +1280,19 @@ int buildMenu(int wardrobeM, int modelChangerM, int animsM) {
             if (g_lockedBuck < 0) { g_lockBuck = false; return util::notify("BuckMe can't be locked now (it can't be read)"); }
             util::notify("BuckMe locked on %s", money(g_lockedBuck).c_str());
         });
-        if (ok) ui::get(cashM).exp(); else ui::get(cashM).na();
+        if (buckOk) ui::get(cashM).exp(); else ui::get(cashM).na();
         ui::get(cashM)
-            .action("Set BuckMe", "Not available yet: setting the BuckMe balance doesn't work reliably, so it's switched off. Use Add BuckMe.", [] {})
-            .na();
+            .action("Set BuckMe", buckOk ? i18n::tr("Raises your BuckMe balance to the BuckMe Amount by paying in the difference. It never lowers it: the game "
+                                                    "takes money out only when you spend or transfer it.") + " " + i18n::tr(buckTail)
+                                         : util::fmt("Not available: %s.", i18n::tr(buckWhy).c_str()), [] { buckChange(true); });
+        if (buckOk) ui::get(cashM).exp(); else ui::get(cashM).na();
     }
     return id;
 }
 
 void tick(double now) {
     Ped p = game::me();
+    if (S.noVehicleEjection && ejectionSupported()) protectRider(p.valid() && ridingBike(p) ? p : Ped{});
     if (!p.valid()) return;
     wantedLockTick(p, now);
     moneyLockTick(now);
@@ -1063,8 +1327,9 @@ void tick(double now) {
     if (S.god) { ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, FALSE); }
     if (S.invisible) ENTITY::SET_ENTITY_VISIBLE(p, FALSE);
     if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
-    if (S.policeIgnore) PLAYER::SET_POLICE_IGNORE_PLAYER(p, TRUE);
-    if (S.everyoneIgnore) PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, TRUE);
+    if (S.policeIgnore) setIgnore(kPoliceIgnore, p, true);
+    if (S.everyoneIgnore) setIgnore(kEveryoneIgnore, p, true);
+    if (S.everyoneIgnore || S.policeIgnore) stopFights(p, !S.everyoneIgnore);
     if (S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(0);
     if (S.stamina) PED::_RESTORE_PED_STAMINA(p, 100.f);
 }

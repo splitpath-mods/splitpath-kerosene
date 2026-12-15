@@ -292,12 +292,20 @@ bool icontains(std::wstring s, const wchar_t* what) {
     return s.find(what) != std::wstring::npos;
 }
 
-// Pads present now that devs doesn't have open yet.
-void scan(std::vector<Dev>& devs) {
+// HID devices already found not to be a pad splitpath-kerosene reads (keyboards, mice, headsets, a pad's other collections): never
+// opened again (0.11.1: every one was opened and asked for its attributes on every look, every 2 s, for as long as
+// splitpath-kerosene ran). A device keeps its path while it's plugged in, and gets the same one back when it's plugged in again.
+std::vector<std::wstring> g_notPads;  // reader thread only
+std::vector<std::wstring> g_lastPaths;  // every HID device the last look found, sorted (reader thread only)
+
+// Pads present now that devs doesn't have open yet. True when the set of HID devices changed since the last look (one
+// plugged in or out): the reader then asks XInput again too.
+bool scan(std::vector<Dev>& devs) {
     GUID hid;
     HidD_GetHidGuid(&hid);
     HDEVINFO set = SetupDiGetClassDevsW(&hid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
-    if (set == INVALID_HANDLE_VALUE) return;
+    if (set == INVALID_HANDLE_VALUE) return false;
+    std::vector<std::wstring> paths;
     SP_DEVICE_INTERFACE_DATA ifd{};
     ifd.cbSize = sizeof(ifd);
     for (DWORD i = 0; SetupDiEnumDeviceInterfaces(set, nullptr, &hid, i, &ifd); ++i) {
@@ -309,26 +317,35 @@ void scan(std::vector<Dev>& devs) {
         detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
         if (!SetupDiGetDeviceInterfaceDetailW(set, &ifd, detail, need, nullptr, nullptr)) continue;
         const std::wstring path = detail->DevicePath;
+        paths.push_back(path);
         bool have = false;
         for (const Dev& d : devs) have = have || d.path == path;
         if (have) continue;
+        if (std::find(g_notPads.begin(), g_notPads.end(), path) != g_notPads.end()) continue;
         // Attributes first, with no access asked (keyboards and mice can be opened this way too, harmlessly).
         HANDLE probe = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         if (probe == INVALID_HANDLE_VALUE) continue;
         HIDD_ATTRIBUTES at{};
         at.Size = sizeof(at);
-        const Kind kind = HidD_GetAttributes(probe, &at) ? kindOf(at.VendorID, at.ProductID) : kOther;
+        const bool known = HidD_GetAttributes(probe, &at) != FALSE;
+        const Kind kind = known ? kindOf(at.VendorID, at.ProductID) : kOther;
         // Only the pad's main collection (usage page 1, gamepad 5 or joystick 4): a pad can have others.
-        bool padCollection = false;
+        bool padCollection = false, capsRead = false;
         PHIDP_PREPARSED_DATA pp = nullptr;
         HIDP_CAPS caps{};
         if (kind != kOther && HidD_GetPreparsedData(probe, &pp)) {
-            if (HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS)
+            if (HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS) {
+                capsRead = true;
                 padCollection = caps.UsagePage == 0x01 && (caps.Usage == 0x05 || caps.Usage == 0x04);
+            }
             HidD_FreePreparsedData(pp);
         }
         CloseHandle(probe);
-        if (kind == kOther || !padCollection) continue;
+        if (kind == kOther || !padCollection) {
+            // Remembered as no pad only when the device answered (a read that failed is tried again at the next look).
+            if (known && (kind == kOther || capsRead) && g_notPads.size() < 512) g_notPads.push_back(path);
+            continue;
+        }
         Dev d;
         d.path = path;
         d.kind = kind;
@@ -354,10 +371,16 @@ void scan(std::vector<Dev>& devs) {
         devs.push_back(std::move(d));
     }
     SetupDiDestroyDeviceInfoList(set);
+    // Changed: a device came or went since the last look (a pad that can't be opened, tried again each time, isn't news).
+    std::sort(paths.begin(), paths.end());
+    const bool changed = paths != g_lastPaths;
+    g_lastPaths = std::move(paths);
+    return changed;
 }
 
 void emuWrite(ULONGLONG now);
 void xinputLook(ULONGLONG now);
+ULONGLONG g_xinputNext = 0;  // when the reader asks XInput again (xinputLook); 0: at its next pass
 
 void threadBody() {
     std::vector<Dev> devs;
@@ -372,8 +395,8 @@ void threadBody() {
         const bool idle = now > wanted && now - wanted > 3000;
         if (idle && (!g_emuOn.load() || instance::otherCopyOwns())) break;
         if (now >= nextScan) {
-            nextScan = now + 2000;  // pads come and go: look for new ones every 2 s
-            scan(devs);
+            nextScan = now + 5000;  // pads come and go: look for new ones every 5 s (0.11.1: 2 s)
+            if (scan(devs)) g_xinputNext = 0;  // a device came or went: is an XInput pad there now?
         }
         // Start a read on every pad that has none running.
         for (Dev& d : devs) {
@@ -477,10 +500,28 @@ void ensureThread() {
 // The stub that takes IGameInputReading::GetGamepadState's place (x64, assembled and checked; see the top). With its
 // data block d: call d->orig(self, out); if it returned true and out isn't null: t = GetTickCount64(); if t < d->until,
 // out->buttons &= d->keep (the menu's buttons); if t < d->injUntil, out->leftTrigger = max(it, d->injLT) and
-// out->rightTrigger = max(it, d->injRT) (W and S in the driver's seat, below); return what the original returned.
+// out->rightTrigger = max(it, d->injRT) (W and S in the driver's seat, below); 0.12.0: if t < d->zeroUntil, both
+// triggers and the left stick read 0, and if t < d->zeroRUntil the right stick does (the camera modes: keepCameraPad);
+// return what the original returned. Source (nasm):
+//   push rsi / push rbx / sub rsp,28h / mov rsi,rdx / mov r10,d / call [r10] / mov ebx,eax / test bl,bl / je done /
+//   test rsi,rsi / je done / mov r10,d / call [r10+10h] / mov r10,d / cmp rax,[r10+8] / jae inj / mov r11d,[r10+18h] /
+//   and [rsi],r11d / inj: cmp rax,[r10+20h] / jae zero / movss xmm0,[rsi+4] / maxss xmm0,[r10+28h] / movss [rsi+4],xmm0 /
+//   movss xmm0,[rsi+8] / maxss xmm0,[r10+2Ch] / movss [rsi+8],xmm0 / zero: cmp rax,[r10+30h] / jae zeroR / xor r11d,r11d /
+//   mov [rsi+4],r11 / mov [rsi+0Ch],r11 / zeroR: cmp rax,[r10+38h] / jae done / xor r11d,r11d / mov [rsi+14h],r11 /
+//   done: mov eax,ebx / add rsp,28h / pop rbx / pop rsi / ret
 // The three zeroed imm64 fields take d's address. (A stub of 0.10.2's first builds, without the triggers, is left in
 // place after a hot reload and called by the new one.)
 const unsigned char kStub[] = {
+    0x56, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xD6, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41,
+    0xFF, 0x12, 0x89, 0xC3, 0x84, 0xDB, 0x74, 0x6E, 0x48, 0x85, 0xF6, 0x74, 0x69, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x41, 0xFF, 0x52, 0x10, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x49, 0x3B, 0x42,
+    0x08, 0x73, 0x07, 0x45, 0x8B, 0x5A, 0x18, 0x44, 0x21, 0x1E, 0x49, 0x3B, 0x42, 0x20, 0x73, 0x20, 0xF3, 0x0F, 0x10, 0x46,
+    0x04, 0xF3, 0x41, 0x0F, 0x5F, 0x42, 0x28, 0xF3, 0x0F, 0x11, 0x46, 0x04, 0xF3, 0x0F, 0x10, 0x46, 0x08, 0xF3, 0x41, 0x0F,
+    0x5F, 0x42, 0x2C, 0xF3, 0x0F, 0x11, 0x46, 0x08, 0x49, 0x3B, 0x42, 0x30, 0x73, 0x0B, 0x45, 0x31, 0xDB, 0x4C, 0x89, 0x5E,
+    0x04, 0x4C, 0x89, 0x5E, 0x0C, 0x49, 0x3B, 0x42, 0x38, 0x73, 0x07, 0x45, 0x31, 0xDB, 0x4C, 0x89, 0x5E, 0x14, 0x89, 0xD8,
+    0x48, 0x83, 0xC4, 0x28, 0x5B, 0x5E, 0xC3};
+// 0.11.1 and earlier (no zeroing): told apart after a hot reload from an older copy, and replaced (hookReadingTable).
+const unsigned char kStubV1[] = {
     0x56, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xD6, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41,
     0xFF, 0x12, 0x89, 0xC3, 0x84, 0xDB, 0x74, 0x50, 0x48, 0x85, 0xF6, 0x74, 0x4B, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x41, 0xFF, 0x52, 0x10, 0x49, 0xBA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x49, 0x3B, 0x42,
@@ -497,10 +538,14 @@ struct StubData {
     volatile ULONGLONG injUntil;  // +32 add the triggers below while GetTickCount64() is below this
     volatile float injLT;       // +40 the least left trigger the game gets (brake / reverse)
     volatile float injRT;       // +44 the least right trigger (throttle)
+    volatile ULONGLONG zeroUntil;   // +48 0.12.0: the triggers and the left stick read 0 while below this
+    volatile ULONGLONG zeroRUntil;  // +56 0.12.0: the right stick too
 };
 static_assert(offsetof(StubData, until) == 8 && offsetof(StubData, now) == 16 && offsetof(StubData, keep) == 24 &&
-                  offsetof(StubData, injUntil) == 32 && offsetof(StubData, injLT) == 40 && offsetof(StubData, injRT) == 44,
+                  offsetof(StubData, injUntil) == 32 && offsetof(StubData, injLT) == 40 && offsetof(StubData, injRT) == 44 &&
+                  offsetof(StubData, zeroUntil) == 48 && offsetof(StubData, zeroRUntil) == 56,
               "the stub reads these offsets");
+constexpr size_t kStubV1DataSize = 48;  // an older copy's data block ends before zeroUntil
 constexpr uint32_t kMagic = 0x4E53524B;  // "KRSN"
 constexpr uint32_t kGiNav = 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200;  // A, B, d-pad
 constexpr uint32_t kKindKeyboard = 0x10, kKindGamepad = 0x40000;
@@ -520,6 +565,12 @@ ULONGLONG g_giNext = 0;
 char g_giWhy[256] = "";
 bool g_padSeen = false;
 ULONGLONG g_lastKeep = 0;        // the last frame keepFromGame was asked for (the menu is open)
+// 0.12.0: the camera modes (Spooner Mode, the Detached Freecam, Ghost Observer, Noclip) keep the whole pad from the game
+// (keepCameraPad): every button, the triggers and the left stick (and the right stick), so a frozen character doesn't
+// walk on the spot. The emulated Xbox pad is written on the reader thread, hence the atomics.
+ULONGLONG g_camKeepAt = 0;                      // the last frame keepCameraPad was asked for (script thread)
+std::atomic<ULONGLONG> g_camEmuUntil{0};        // the emulated pad's buttons, triggers and left stick read 0 until then
+std::atomic<bool> g_camEmuRight{false};         // ... and its right stick
 
 bool readable(const void* p, size_t n) {
     MEMORY_BASIC_INFORMATION mbi{};
@@ -546,6 +597,18 @@ void* stubDataOf(const void* code, const unsigned char* tmpl, size_t size, const
 StubData* stubAt(void* code) {
     auto* d = static_cast<StubData*>(stubDataOf(code, kStub, sizeof(kStub), kStubImm, 3));
     return d && readable(d, sizeof(StubData)) && d->magic == kMagic ? d : nullptr;
+}
+// An older copy's stub (0.11.1 and earlier, before a hot reload into this one): what it calls, else null. Only the
+// fields it has are read (its data block is shorter).
+void* stubV1Orig(void* code) {
+    auto* d = static_cast<StubData*>(stubDataOf(code, kStubV1, sizeof(kStubV1), kStubImm, 3));
+    return d && readable(d, kStubV1DataSize) && d->magic == kMagic ? d->orig : nullptr;
+}
+// The layer's own function under any stub of splitpath-kerosene's.
+void* layerFn(void* fn) {
+    if (StubData* d = stubAt(fn)) return d->orig;
+    if (void* o = stubV1Orig(fn)) return o;
+    return fn;
 }
 
 // Code from a template with its imm64 fields set to `data`, in executable memory of its own, never freed (the layer
@@ -576,6 +639,7 @@ StubData* makeStub(void* orig, void** codeOut) {
     d->magic = kMagic;
     d->injUntil = 0;
     d->injLT = d->injRT = 0.0f;
+    d->zeroUntil = d->zeroRUntil = 0;
     void* code = d->now ? makeCode(kStub, sizeof(kStub), kStubImm, 3, d) : nullptr;
     if (!code) {
         VirtualFree(d, 0, MEM_RELEASE);
@@ -794,6 +858,9 @@ bool hookReadingTable(void** vtbl) {
         useStub(d);
         return true;
     }
+    // 0.12.0: an older copy's stub (a hot reload from 0.11.1 or earlier) can't zero the sticks: a new one takes its
+    // place, calling what it called (the old one stays in memory, unused).
+    if (void* o = stubV1Orig(cur)) cur = o;
     if (!readable(cur, 1)) return false;
     void* code = nullptr;
     StubData* d = makeStub(cur, &code);
@@ -922,8 +989,7 @@ bool giLayerPad(uint32_t state[7]) {
     void* reading = nullptr;
     if (FAILED(reinterpret_cast<GiCurrentFn>(ivt[4])(g_giInput, kKindGamepad, nullptr, &reading)) || !reading) return false;
     void** rvt = *static_cast<void***>(reading);
-    void* fn = rvt[kSlotGamepadState];
-    if (StubData* d = stubAt(fn)) fn = d->orig;
+    void* fn = layerFn(rvt[kSlotGamepadState]);
     const bool ok = reinterpret_cast<GiPadFn>(fn)(reading, state);
     reinterpret_cast<GiReleaseFn>(rvt[2])(reading);
     if (!ok) std::memset(state, 0, 7 * sizeof(uint32_t));
@@ -1287,12 +1353,13 @@ uint32_t toGameInput(WORD x) {
     return g;
 }
 
-// Reader thread: is an XInput pad there (a real Xbox pad, DS4Windows, Steam Input)? Every 2 s, through the XInput
-// DLL's own function (an empty slot takes about a millisecond to answer: here, never on the game's frame).
-ULONGLONG g_xinputNext = 0;
+// Reader thread: is an XInput pad there (a real Xbox pad, DS4Windows, Steam Input)? Through the XInput DLL's own function
+// (an empty slot takes about a millisecond to answer: here, never on the game's frame). 0.11.1: when a HID device came or
+// went (scan; an Xbox pad is one too), and every 30 s, not every 2 s: an empty slot is slow because XInput looks for the
+// device, and the layer's own XInput calls wait on that.
 void xinputLook(ULONGLONG now) {
     if (now < g_xinputNext) return;
-    g_xinputNext = now + 2000;
+    g_xinputNext = now + 30000;
     auto get = reinterpret_cast<DWORD(WINAPI*)(DWORD, void*)>(g_xinputRaw.load());
     if (!get) return;
     bool any = false;
@@ -1335,6 +1402,10 @@ void emuWrite(ULONGLONG now) {
     if (!any) {  // the pad went away: so does the emulated one
         e->fresh = 0;
         return;
+    }
+    if (now < g_camEmuUntil.load()) {  // 0.12.0: a camera mode has the pad (keepCameraPad)
+        m.buttons = 0, m.lt = m.rt = 0, m.lx = m.ly = 0;
+        if (g_camEmuRight.load()) m.rx = m.ry = 0;
     }
     // A pad the layer reads itself is connected too: no Xbox pad beside it, or larp's forks and foxhound would drop their
     // own reading of it for ours (they read PlayStation pads only while no XInput pad is there).
@@ -1553,9 +1624,8 @@ constexpr int kOwnReaderCount = int(sizeof(kOwnReaders) / sizeof(kOwnReaders[0])
 // Script thread, every 2 s: what the layer reads itself (g_layerOwn). SDL3.dll can load late; the program is read once.
 ULONGLONG g_lookNext = 0;
 int g_readersFound = -1;  // -1 not looked yet; else bit i: kOwnReaders[i] is in the program
-void layerLook(ULONGLONG now) {
-    if (now < g_lookNext) return;
-    g_lookNext = now + 2000;
+// The layer's own pad readers (bit i: kOwnReaders[i]), read from its program once.
+int ownReaders() {
     if (g_readersFound < 0) {
         g_readersFound = 0;
         for (int i = 0; i < kOwnReaderCount; ++i) {
@@ -1567,6 +1637,12 @@ void layerLook(ULONGLONG now) {
             if (r > 0) g_readersFound |= 1 << i;
         }
     }
+    return g_readersFound;
+}
+void layerLook(ULONGLONG now) {
+    if (now < g_lookNext) return;
+    g_lookNext = now + 2000;
+    ownReaders();
     unsigned own = 0;
     std::string why;
     if (GetModuleHandleW(L"SDL3.dll")) {
@@ -1602,6 +1678,67 @@ void layerLook(ULONGLONG now) {
                   kinds.c_str(), g_emuForce.load() ? " (pad_emulation=2 shows them anyway)" : "");
     if (own != kPadBits)
         util::log("pads: %s pads the layer doesn't read are shown to it as an Xbox pad", kinds.empty() ? "PlayStation and Switch Pro" : "the other");
+}
+
+// ---- SDL3.dll in a layer that reads PlayStation pads itself (0.11.1, #108) ----------------------------------------
+// larp's forks read DualSense and DualShock 4 pads over HID themselves, and send the adaptive triggers, the light bar,
+// the R2 notch and the PS5 rumble from that reader, but only without SDL3.dll: with it, SDL reads every pad and none of
+// that reaches the pad (#108, fentmonster: splitpath-kerosene's installer had put SDL3.dll there since 0.10.2; it no longer does,
+// and takes its own copy out). With SDL3.dll loaded, a reader of the layer's own in its program, not switched off, and
+// a PlayStation pad connected: one log line, and a notification once ever (settings.ini sdl3_note). Every 5 s until
+// it's decided, from the script thread.
+bool g_sdlNoteDone = false;
+ULONGLONG g_sdlNoteNext = 0;
+// The SDL3.dll splitpath-kerosene's installer put in from 0.10.2 to 0.11.0 (SDL 3.4.22, the same file in each zip): its size and
+// FNV-1a 64 of its bytes. Only that copy is worth a word: a layer's own SDL3.dll is the layer's choice.
+constexpr uint64_t kOurSdlSize = 2876416, kOurSdlFnv = 0x42527D4348259676ull;
+bool ourSdl(const wchar_t* path) {
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size{};
+    bool ours = GetFileSizeEx(f, &size) && uint64_t(size.QuadPart) == kOurSdlSize;
+    if (ours) {
+        std::vector<unsigned char> buf(1 << 16);
+        uint64_t h = 14695981039346656037ull, total = 0;
+        DWORD got = 0;
+        while (ReadFile(f, buf.data(), DWORD(buf.size()), &got, nullptr) && got) {
+            for (DWORD i = 0; i < got; ++i) h = (h ^ buf[i]) * 1099511628211ull;
+            total += got;
+        }
+        ours = total == kOurSdlSize && h == kOurSdlFnv;
+    }
+    CloseHandle(f);
+    return ours;
+}
+
+void sdlNoteTick() {
+    if (g_sdlNoteDone) return;
+    const ULONGLONG now = GetTickCount64();
+    if (now < g_sdlNoteNext) return;
+    g_sdlNoteNext = now + 5000;
+    const HMODULE sdl = GetModuleHandleW(L"SDL3.dll");
+    if (!sdl || connectedFamily() != 1) return;  // SDL3.dll loads at start, a pad can come later: looked at again
+    g_sdlNoteDone = true;
+    if (!(ownReaders() & 1)) return;             // no PlayStation reader of the layer's own: SDL is how it reads them
+    for (const char* name : kOwnReaders[0].off)
+        if (name && switchOff(name)) return;     // switched off: SDL is the layer's way to read them
+    wchar_t path[MAX_PATH] = L"";
+    GetModuleFileNameW(sdl, path, MAX_PATH);
+    if (!ourSdl(path)) return;                   // the layer's own: its choice
+    util::log("pads: %s is the copy an earlier splitpath-kerosene installer put in, so the layer reads its pads through SDL and "
+              "its own PlayStation reader is off: a DualSense's adaptive triggers, light bar and PS5 rumble get nothing "
+              "(#108). update.bat or install.bat takes it out (an empty SDL3.keep beside it keeps it)",
+              util::toUtf8(path).c_str());
+    const std::wstring file = util::dataDir() + L"settings.ini";
+    util::Ini ini;
+    ini.load(file);
+    if (ini.geti("sdl3_note", 0) != 0) return;
+    ini.seti("sdl3_note", 1);
+    ini.save(file, nullptr);
+    util::notify("%s", wine::scripts(i18n::tr("Your PlayStation pad's adaptive triggers and light bar are off: SDL3.dll in the layer's "
+                                "folder makes it read pads through SDL. Run update.bat, or delete that SDL3.dll "
+                                "(ViceHook.log says where)")).c_str());
 }
 
 // ---- what the layer reads itself: seen in play ------------------------------------------------------------------
@@ -1914,6 +2051,22 @@ void keepFromGame() {
     if (g_emu) g_emu->block = until;  // the emulated Xbox pad too
 }
 
+void keepCameraPad(bool rightStick) {
+    const ULONGLONG now = GetTickCount64(), until = now + 400;
+    g_camKeepAt = now;
+    if (!g_filterEnabled) return;  // settings.ini pad_game_filter=0: the game's pad is left alone
+    for (StubData* d : g_stubs) {
+        d->keep = 0;  // every button (the menu's own reading is splitpath-kerosene's, not the game's)
+        d->until = until;
+        d->zeroUntil = until;
+        if (rightStick) d->zeroRUntil = until;
+    }
+    g_camEmuRight.store(rightStick);
+    g_camEmuUntil.store(until);
+}
+
+bool cameraPadKept() { return g_filterEnabled && !g_stubs.empty(); }
+
 void tick() {
     static bool said = false;
     if (!said) {
@@ -1931,12 +2084,19 @@ void tick() {
     }
     for (const std::string& l : lines) util::log("%s", l.c_str());
     readSettings();
+    // 0.12.0: no camera mode asked for the pad last frame: the game's buttons are its own again but the menu's (the
+    // zeroing lapses by itself 0.4 s after the last ask, as the buttons do).
+    if (g_camKeepAt && GetTickCount64() - g_camKeepAt > 60) {
+        g_camKeepAt = 0;
+        for (StubData* d : g_stubs) d->keep = ~kGiNav;
+    }
     keyCheck(g_menuKeysAsked);  // with the menu open: where a held W, A, S or D gets to (a few log lines per run)
     g_menuKeysAsked = false;
     publishKeys();  // last frame's keyboard requests (pads::block)
     giInstall();
     scanTick();
     emuTick();
+    sdlNoteTick();
     driveAssist();
 }
 
@@ -1970,9 +2130,10 @@ bool blockKey(int vk) {
 
 void shutdown() {
     g_stop.store(true);  // the reader ends at its next wake-up (it holds its own reference to Kerosene.asi)
-    for (StubData* d : g_stubs) d->until = 0, d->injUntil = 0;  // the game's own buttons and triggers again at once; the
+    for (StubData* d : g_stubs) d->until = 0, d->injUntil = 0, d->zeroUntil = 0, d->zeroRUntil = 0;  // the game's own buttons and triggers again at once; the
                                                                    // stubs stay, passing through
     if (g_emu) g_emu->block = 0;
+    g_camEmuUntil.store(0);
     if (g_kb) g_kb->until = 0;  // every key back to the game at once; the key stubs stay, passing through
     // The emulated pad isn't stopped here: after a hot reload the next copy carries it on (its slot stays set), and
     // with no copy left it lapses by itself once the reader is gone (fresh for at most a second).
@@ -1987,6 +2148,10 @@ bool readHid(util::Pad*, int*) { return false; }
 int connectedFamily() { return 0; }
 void padSeen() {}
 void keepFromGame() {}
+int g_simCamKeep = 0;           // frames a camera mode kept the pad from the game (sim.cpp)
+bool g_simCamRight = false;     // ... with the right stick too, last time
+void keepCameraPad(bool rightStick) { ++g_simCamKeep; g_simCamRight = rightStick; }
+bool cameraPadKept() { return true; }  // the simulated game reads no pad of its own: nothing turns twice
 void tick() {}
 void block(uint32_t what) {  // the simulator: ViceHook's flags (no keyboard filter here, so the menu's keys are every key)
     uint32_t vh = what & (VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);

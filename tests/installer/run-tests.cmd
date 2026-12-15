@@ -634,6 +634,83 @@ call :run "%ROOT%\zip-vd" /y
 call :rc 0 "S6 VIctory/darner zip: succeeds"
 call :missing "%LOCAL%\victory\mods\SDL3.dll" "S6 no SDL3.dll for VIctory"
 
+rem 0.11.1 (#108): a layer that reads PlayStation pads itself ("PlayStation pad connected" in its program, as LarpCity,
+rem larp-amd and Vodka do) does so only without SDL3.dll, and its adaptive triggers and light bar come from that reader.
+rem SDL3.dll goes in there only for a pad neither the layer nor splitpath-kerosene reads (KEROSENE_TEST_OTHER_PADS stands for the
+rem pads Windows has), and splitpath-kerosene's own copy from an earlier install is taken out (to the backup) under the same rule.
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+set "KEROSENE_TEST_OTHER_PADS=0"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S7 LarpCity (its own PlayStation reader), no other pad: succeeds"
+call :missing "%HOME%\larpcity\bin\SDL3.dll" "S7 no SDL3.dll put in"
+call :missing "%HOME%\larpcity\splitpath-kerosene-backup" "S7 nothing replaced, no backup"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+copy /y "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" >nul
+set "KEROSENE_TEST_OTHER_PADS=0"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S8 LarpCity with splitpath-kerosene's SDL3.dll from an earlier install: succeeds"
+call :missing "%HOME%\larpcity\bin\SDL3.dll" "S8 splitpath-kerosene's SDL3.dll taken out of bin"
+call :backup_has "%HOME%\larpcity" "SDL3.dll" "S8 and kept in the backup"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+copy /y "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" >nul
+set "KEROSENE_TEST_OTHER_PADS=1"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S9 LarpCity, splitpath-kerosene's SDL3.dll and a pad only SDL reads: succeeds"
+call :same "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" "S9 SDL3.dll kept for that pad"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+set "KEROSENE_TEST_OTHER_PADS=1"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S10 LarpCity without SDL3.dll and a pad only SDL reads: succeeds"
+call :same "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" "S10 SDL3.dll put in for that pad"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+> "%HOME%\larpcity\bin\SDL3.dll" echo the layer's own SDL3
+set "KEROSENE_TEST_OTHER_PADS=0"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S11 LarpCity with an SDL3.dll of its own (not splitpath-kerosene's): succeeds"
+call :has "%HOME%\larpcity\bin\SDL3.dll" "the layer's own SDL3" "S11 the layer's own SDL3.dll never touched"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_larp "%HOME%\larpcity"
+>> "%HOME%\larpcity\bin\larp.exe" echo host pads: PlayStation pad connected
+copy /y "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" >nul
+> "%HOME%\larpcity\bin\SDL3.keep" echo.
+set "KEROSENE_TEST_OTHER_PADS=0"
+call :run "%ROOT%\zip-larp" "%HOME%\larpcity" /y
+call :rc 0 "S12 LarpCity, splitpath-kerosene's SDL3.dll and SDL3.keep: succeeds"
+call :same "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\larpcity\bin\SDL3.dll" "S12 SDL3.keep keeps it"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+call :fake_vodka "%HOME%\vodka"
+>> "%HOME%\vodka\vodka.exe" echo host pads: PlayStation pad connected
+copy /y "%ROOT%\zip-larp\sdl3\SDL3.dll" "%HOME%\vodka\SDL3.dll" >nul
+set "KEROSENE_TEST_OTHER_PADS=0"
+call :run "%ROOT%\zip-larp" "%HOME%\vodka" /y
+call :rc 0 "S13 Vodka (its own PlayStation reader) with splitpath-kerosene's SDL3.dll: succeeds"
+call :missing "%HOME%\vodka\SDL3.dll" "S13 splitpath-kerosene's SDL3.dll taken out beside vodka.exe"
+set "KEROSENE_TEST_OTHER_PADS="
+
 rem ============================ darner: DARNER_MODS=1 (#60) ============================
 rem darner v2026.12.08.01 and newer load the mods folder only with DARNER_MODS=1 in darner-settings.txt, in darner's
 rem home (%LOCALAPPDATA%\darner, the folder picked in its F1 menu, or DARNER_HOME), wherever darner.exe is.
@@ -1167,6 +1244,65 @@ call :lines "%UPDATER%" "SecurityProtocol" 0 "U16 PowerShell downloads nothing (
 rem splitpath-kerosene-update followed by anything but r: the old temp folder, not the curl user agent splitpath-kerosene-updater.
 call :lines "%UPDATER%" "splitpath-kerosene-update[^r]" 0 "U16 no copy of itself in the temp folder"
 call :has "%UPDATER%" "System32\curl.exe" "U16 downloads use Windows' curl.exe"
+rem The installer neither (0.12.0): -ExecutionPolicy covers script files, never -Command, so it did nothing there.
+call :lines "%INSTALLER%" "ExecutionPolicy" 0 "U16 install.bat: no -ExecutionPolicy Bypass either"
+
+rem ================================ a ^ in a folder's name ================================
+rem A ^ in a path (pasted, dragged in, found by searching, or handed over by update.bat) reaches every step as it
+rem is (0.12.0). CALL doubles each ^ in the text it's given, so these tests hand such paths to CALL as %%NAME%%
+rem (expanded after that), and run install.bat with :runq, which starts it the way update.bat does, with no CALL.
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+set "CP=%HOME%\Games ^1\larp^^2 & co"
+call :fake_larp "%%CP%%"
+set "RQ_DIR=%ROOT%\zip-larp"
+set "RQ_ARG=%CP%"
+call :runq /y
+call :rc 0 "C1 larp folder with a caret in its name, named: succeeds"
+call :same "%ROOT%\zip-larp\mods\splitpath-kerosene.asi" "%%CP%%\mods\splitpath-kerosene.asi" "C1 splitpath-kerosene.asi installed there"
+call :same "%ROOT%\zip-larp\bin\xinput1_4.dll" "%%CP%%\bin\xinput1_4.dll" "C1 loader installed in its bin"
+set "CPD=%HOME%\Games ^^1"
+call :missing "%%CPD%%" "C1 no folder with a doubled caret made"
+set "CPT=larp^^2 & co"
+call :has "%LOCAL%\splitpath-kerosene\installer-larp-folder.txt" "%%CPT%%" "C1 remembered as it is"
+call :has "%LOCAL%\splitpath-kerosene\installs.txt" "%%CPT%%" "C1 noted in installs.txt as it is"
+call :run_to "%ROOT%\list.txt" "%ROOT%\zip-larp" /list
+call :has "%ROOT%\list.txt" "%%CPT%%" "C1 /list names it as it is"
+
+call :reset
+call :zip_larp "%ROOT%\zip-larp"
+set "CP=%HOME%\Desk^top\larp^3"
+call :fake_larp "%%CP%%"
+set "KEROSENE_LARP_SEARCH=%HOME%\Desk^top"
+call :run "%ROOT%\zip-larp" /y
+call :rc 0 "C2 larp found by searching a folder with a caret in its name: succeeds"
+call :exists "%%CP%%\mods\splitpath-kerosene.asi" "C2 installed where it was found"
+call :exists "%%CP%%\bin\xinput1_4.dll" "C2 loader in its bin"
+
+call :reset
+set "CZ=%ROOT%\zip ^vd"
+call :zip_vd "%%CZ%%"
+mkdir "%LOCAL%\victory"
+set "RQ_DIR=%CZ%"
+set "RQ_ARG="
+call :runq victory /y
+call :rc 0 "C3 zip extracted into a folder with a caret in its name: succeeds"
+call :same "%%CZ%%\mods\splitpath-kerosene.asi" "%LOCAL%\victory\mods\splitpath-kerosene.asi" "C3 installed"
+
+call :reset
+call :pkg "%ROOT%\oldlarp" 0.0.1-alpha larp
+set "CP=%HOME%\Desktop\larp ^5"
+call :fake_larp "%%CP%%"
+set "RQ_DIR=%ROOT%\oldlarp"
+set "RQ_ARG=%CP%"
+call :runq /y
+call :feed_make "%ROOT%\feed" 0.0.2-alpha
+set "KEROSENE_LARP_SEARCH=%HOME%\Desktop"
+call :urun "%ROOT%\oldlarp" /y
+call :rc 0 "C4 update.bat, a larp copy with a caret in its folder's name: succeeds"
+call :same "%ROOT%\feed\pkg-0.0.2-alpha-larp\mods\splitpath-kerosene.asi" "%%CP%%\mods\splitpath-kerosene.asi" "C4 updated there"
+call :has "%%CP%%\mods\splitpath-kerosene\version.txt" "0.0.2-alpha" "C4 version.txt says the new version"
 
 rem ====================================== done =======================================
 set "KEROSENE_LARP_SEARCH="
@@ -1182,6 +1318,7 @@ exit /b 1
 rem ===================================== helpers =====================================
 :reset
 set "KEROSENE_LARP_SEARCH=%ROOT%\nowhere"
+set "KEROSENE_TEST_OTHER_PADS="
 if exist "%ROOT%" rd /s /q "%ROOT%"
 mkdir "%ROOT%\local" "%ROOT%\home\Desktop" "%ROOT%\home\Downloads" "%ROOT%\home\Documents" "%ROOT%\tmp"
 set "LOCAL=%ROOT%\local"
@@ -1310,6 +1447,24 @@ cmd /d /c call "%RUNDIR%\update.bat" %1 %2 %3 /nopause > "%ROOT%\update-out.txt"
 set "GOT=%ERRORLEVEL%"
 type "%ROOT%\update-out.txt" >> "%LOG%"
 endlocal & set "GOT=%GOT%"
+exit /b 0
+
+:runq
+rem Like :run, but install.bat starts with no CALL in between, as update.bat starts it (CALL doubles every ^): RQ_DIR
+rem the folder with install.bat, RQ_ARG one argument passed exactly as it is (none when empty), then the other
+rem arguments (plain words: /y, victory...).
+>> "%LOG%" echo ==== "%RQ_DIR%" %* "%RQ_ARG%"
+setlocal
+set "LOCALAPPDATA=%LOCAL%"
+set "USERPROFILE=%HOME%"
+set "OneDrive="
+set "DARNER_HOME=%T_DARNER_HOME%"
+set "RQ_REST=%*"
+setlocal EnableDelayedExpansion
+if defined RQ_ARG cmd /d /c ""!RQ_DIR!\install.bat" !RQ_REST! "!RQ_ARG!" /nopause" >> "%LOG%" 2>&1
+if not defined RQ_ARG cmd /d /c ""!RQ_DIR!\install.bat" !RQ_REST! /nopause" >> "%LOG%" 2>&1
+set "GOT=!ERRORLEVEL!"
+endlocal & endlocal & set "GOT=%GOT%"
 exit /b 0
 
 :run

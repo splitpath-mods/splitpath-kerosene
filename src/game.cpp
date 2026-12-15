@@ -134,6 +134,7 @@ static bool g_borrowedNpc = false;   // you control an NPC that was already in t
 static bool g_away = false;          // Kerosene moved you off your story character and you aren't back yet (any game run)
 static std::vector<std::pair<uint32_t, uint64_t>> g_storyModels;  // models seen on Jason and Lucia while you were them
 static std::vector<uint64_t> g_becameModels;  // models Kerosene put you in (latest last): never learned as a lead's body
+static int g_swappedFrom = -1;       // the lead Match Body swapped you away from (1 Jason, 0 Lucia), -1 none (0.12.0, state.ini)
 
 static std::string storyModelKey(uint32_t hash) { return util::fmt("story_model.%08X", hash); }
 static void saveOriginal() {
@@ -153,6 +154,7 @@ static void saveOriginal() {
     std::string became;
     for (uint64_t m : g_becameModels) became += (became.empty() ? "" : ",") + util::fmt("%016llX", (unsigned long long)m);
     ini.set("became_models", became);
+    ini.set("swapped_from", g_swappedFrom < 0 ? "" : g_swappedFrom ? "1" : "0");
     ini.save(util::dataDir() + L"state.ini", "# splitpath-kerosene runtime state (used to get you back to your story character after a hot reload or a restart)\n");
 }
 // The persistent-character hash of a ped (0: none, not a story character).
@@ -233,6 +235,9 @@ static void loadOriginal() {
             if (const uint64_t m = strtoull(util::trim(k).c_str(), nullptr, 16)) g_storyModels.emplace_back(hash, m);
     for (const std::string& k : util::split(ini.get("became_models"), ','))
         if (const uint64_t m = strtoull(util::trim(k).c_str(), nullptr, 16)) g_becameModels.push_back(m);
+    const std::string sf = ini.get("swapped_from");
+    g_swappedFrom = sf == "1" ? 1 : sf == "0" ? 0 : -1;
+    if (g_swappedFrom >= 0) util::log("lead swap: Match Body swapped you away from %s earlier", g_swappedFrom ? "Jason" : "Lucia");
     const std::string v = ini.get("original_ped");
     const std::string session = ini.get("original_session");
     const int away = ini.geti("away", -1);
@@ -669,8 +674,8 @@ bool switchLead(bool toJason, std::string* why) {
         brought = exists(target);
         for (int i = 0; i < 40 && brought && !PED::IS_PED_READY_TO_RENDER(target); ++i) WAIT(50);
     }
-    if (!exists(target)) return fail(util::fmt(i18n::tr("the game wouldn't bring %s into the world right now").c_str(), name.c_str()));
-    if (ENTITY::IS_ENTITY_DEAD(target)) return fail(util::fmt(i18n::tr("%s is down right now").c_str(), name.c_str()));
+    if (!exists(target)) return fail(util::fmt(i18n::tr("the game wouldn't bring %s into the world right now").c_str(), i18n::tr(name).c_str()));
+    if (ENTITY::IS_ENTITY_DEAD(target)) return fail(util::fmt(i18n::tr("%s is down right now").c_str(), i18n::tr(name).c_str()));
     util::log("lead switch to %s: in the world %s, visible %d, in a vehicle %d, other-protagonist native %d", name.c_str(),
               brought ? "(brought in)" : "already", ENTITY::IS_ENTITY_VISIBLE(target) ? 1 : 0,
               PED::IS_PED_IN_ANY_VEHICLE(target, FALSE, FALSE, FALSE) ? 1 : 0, vh::invoke<BOOL>(kOtherAvailable) ? 1 : 0);
@@ -695,7 +700,7 @@ bool switchLead(bool toJason, std::string* why) {
     vh::invoke<uint64_t>(kChangePlayerPed, player(), target, FALSE, FALSE, FALSE);
     bool moved = false;
     for (int i = 0; i < 40 && !(moved = me() == target); ++i) WAIT(50);
-    if (!moved) return fail(util::fmt(i18n::tr("the game didn't switch to %s").c_str(), name.c_str()));
+    if (!moved) return fail(util::fmt(i18n::tr("the game didn't switch to %s").c_str(), i18n::tr(name).c_str()));
     WAIT(150);  // a few frames after the switch, then trade places
     if (exists(from)) teleport(from, offset(from, -3.0f, 0.f, 0.f));  // the one you left: a step to your other side
     teleport(target, spot);
@@ -707,8 +712,49 @@ bool switchLead(bool toJason, std::string* why) {
               brought ? ", brought into the world for it" : "");
     if (brought)
         util::notify(i18n::tr("%s wasn't out in the world, so splitpath-kerosene brought them in for the swap. If this part of the story "
-                              "is the other one's, swap back before starting a mission or saving").c_str(), name.c_str());
+                              "is the other one's, swap back before starting a mission or saving").c_str(), i18n::tr(name).c_str());
     return true;
+}
+
+// The swap splitpath-kerosene made by itself (0.12.0). Before this build nothing remembered it: Match Body swapped Jason to Lucia
+// for a woman's look, Revert took the look off but left you Lucia, Restore Original Character said "You're already your
+// own character" (Lucia is one), and a save made then loaded you as Lucia with no button that swapped back.
+int swappedFrom() {
+    loadOriginal();
+    return g_swappedFrom;
+}
+void noteSwap(int from) {
+    loadOriginal();
+    if (from != 0 && from != 1) return;
+    const int now = lead();
+    if (g_swappedFrom < 0 && now == 1 - from) g_swappedFrom = from;  // the first swap is the one to undo
+    else if (now == g_swappedFrom) g_swappedFrom = -1;              // swapped back to where you started
+    else return;
+    util::log("lead swap: %s", g_swappedFrom < 0 ? "back where you started" : g_swappedFrom ? "away from Jason (Match Body)" : "away from Lucia (Match Body)");
+    saveOriginal();
+}
+int homeLead() {
+    const int from = swappedFrom();
+    return from >= 0 ? from : lead();
+}
+int swapBack(std::string* why) {
+    const int from = swappedFrom();
+    if (from < 0) return 0;
+    const int now = lead();
+    if (now == from) {
+        g_swappedFrom = -1;
+        saveOriginal();
+        return 0;
+    }
+    if (now < 0) {
+        if (why) *why = i18n::tr("you aren't Jason or Lucia right now");
+        return -1;
+    }
+    if (!switchLead(from == 1, why)) return -1;
+    g_swappedFrom = -1;
+    saveOriginal();
+    util::log("lead swap: switched back to %s", from ? "Jason" : "Lucia");
+    return 1;
 }
 
 // Why `p` can't be played as (nullptr: it can). Your own character, the game's persistent story characters (taking
@@ -740,6 +786,7 @@ const char* npcRefused(const Ped& p) {
 
 static bool playAsNpcImpl(const Ped& p);
 bool playAsNpc(const Ped& p) {
+    failsafe::beforeChange("Play as Nearest NPC");  // 0.12.0: the lead's restore point, before their first change
     const uint64_t before = modelOf(me());
     const bool ok = playAsNpcImpl(p);
     const uint64_t after = modelOf(me());
@@ -785,6 +832,7 @@ static bool playAsNpcImpl(const Ped& p) {
 static bool restoreOriginalImpl(std::string* why);
 static bool setPlayerModelImpl(uint64_t k);
 bool setPlayerModel(uint64_t k) {
+    failsafe::beforeChange("a model change");  // 0.12.0: the lead's restore point, before their first change
     const uint64_t before = modelOf(me());
     const bool ok = setPlayerModelImpl(k);
     const uint64_t after = modelOf(me());
@@ -994,7 +1042,7 @@ static bool recoverStory(std::string* why) {
         fixBody(hash);
         if (hash != tries.front())
             util::notify(i18n::tr("Your own story character wouldn't come back, so you're %s").c_str(),
-                         hash == kJason ? "Jason" : hash == kLucia ? "Lucia" : util::fmt("0x%08X", hash).c_str());
+                         i18n::tr(hash == kJason ? "Jason" : hash == kLucia ? "Lucia" : util::fmt("0x%08X", hash)).c_str());
         return backHome(hash, "from the game's record");
     }
     if (why) *why = i18n::tr("the game wouldn't hand out Jason or Lucia right now: try again outside a mission or loading screen");
@@ -1114,6 +1162,14 @@ void transformTick(double now) {
             if (exists(p) && !CAM::IS_SCREEN_FADED_OUT() && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS()) {
                 const int l = leadOf(p);
                 if (l >= 0) noteStoryModel(l ? kJason : kLucia, modelOf(p));
+                // Back in that lead some other way (the story's switch, a reloaded save): nothing left to undo. Never while
+                // a job runs: splitpath-kerosene's own swaps run in jobs, and one that swaps back notes it itself when it's done
+                // (read here halfway, it would be forgotten and the swap back then taken for a new swap away).
+                if (l >= 0 && l == g_swappedFrom && !jobs::busy()) {
+                    util::log("lead swap: you're %s again: nothing to switch back", l ? "Jason" : "Lucia");
+                    g_swappedFrom = -1;
+                    saveOriginal();
+                }
             }
         }
         return;
@@ -1207,6 +1263,19 @@ bool createVehicle(uint64_t key, Vector3 pos, float heading, Vehicle* out) {
     show(*out);
     remember(*out);
     addons::entitySpawned(KEROSENE_ENTITY_VEHICLE, key, *out);
+    return true;
+}
+// An object (a prop, Spawn by Hash, 0.12.0; the same create as Kyuhl's Spooner, #106): splitpath-kerosene's own slot first, then
+// ViceHook's spawnObject. Kept as splitpath-kerosene's
+// (Clear Area clears it); addons hear of peds and vehicles only (their API has no object kind).
+bool createObject(uint64_t key, Vector3 pos, Object* out) {
+    std::string why;
+    if (!vspawn::object(key, pos, out, &why)) {
+        util::log("create object 0x%016llX: %s; trying ViceHook's spawnObject", (unsigned long long)key, why.c_str());
+        if (!spawnObject(key, pos, out) || !out->valid()) return false;
+    }
+    show(*out);
+    remember(*out);
     return true;
 }
 // A ped Kerosene only uses for a moment and deletes again (Saved NPCs tries looks on one): addons hear nothing of it.
@@ -1327,7 +1396,12 @@ std::vector<Ped> nearbyPeds(float radius, int max) {
                 accept(found);
         }
     }
-    std::sort(out.begin(), out.end(), [&](const Ped& a, const Ped& b) { return dist(coords(a), c) < dist(coords(b), c); });
+    // Nearest first, each ped's distance read once (0.12.1: the sort read two positions per comparison).
+    std::vector<std::pair<float, Ped>> byDist;
+    byDist.reserve(out.size());
+    for (const Ped& p : out) byDist.push_back({dist(coords(p), c), p});
+    std::stable_sort(byDist.begin(), byDist.end(), [](const std::pair<float, Ped>& a, const std::pair<float, Ped>& b) { return a.first < b.first; });
+    for (size_t i = 0; i < out.size(); ++i) out[i] = byDist[i].second;
     return out;
 }
 
@@ -1405,6 +1479,7 @@ Vector3 norm(Vector3 v) {
 }  // namespace
 
 bool rotIsDegrees() { return g_units != 2; }
+bool rotUnitsKnown() { return g_units != 0; }
 
 void learnRotationUnits() {
     if (g_units != 0 || !CAM::IS_GAMEPLAY_CAM_RENDERING()) return;

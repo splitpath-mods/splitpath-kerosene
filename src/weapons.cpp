@@ -18,7 +18,8 @@
 //    melee loop of 0.8.x's Give All). So there is no Give All: Loadouts (below) choose what goes in those places and
 //    swap by removing first, so nothing is thrown or dropped.
 //  * Ammo: GET_PED_AMMO_TYPE_FROM_WEAPON / GET_MAX_AMMO / SET_PED_AMMO_BY_TYPE; no reload with
-//    SET_PED_INFINITE_AMMO_CLIP.
+//    SET_PED_INFINITE_AMMO_CLIP. Remove All Ammo writes the game's ammo records (ammo.cpp, 0.12.1, #120): no native
+//    lowers the ammo on 1.0.2.1, and the natives can't fill a record it emptied (those are filled the same way).
 //  * Impact effects: IS_PED_SHOOTING, then a synchronous line probe from the camera along its aim
 //    (START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE + GET_SHAPE_TEST_RESULT, checked in game: status 2,
 //    hit flag, end point, entity) and ADD_EXPLOSION / START_SCRIPT_FIRE / teleport / delete / push at the hit.
@@ -113,6 +114,7 @@ const Weapon* find(uint32_t h) {
 }
 
 void fillAmmo(const Ped& p, uint32_t w) {
+    ::ammo::topUp(p, w);  // 0.12.1: a gun Remove All Ammo emptied takes no SET_PED_AMMO_BY_TYPE: its record (ammo.cpp)
     uint32_t ammo = WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(p, w);
     if (!ammo) return;
     int mx = 0;
@@ -243,8 +245,8 @@ std::string carriedNames(int kind) {
     if (t - g_bodyAt > 0.5 || t < g_bodyAt) { g_bodyCache = carriedAll(game::me()); g_bodyAt = t; }
     std::string s;
     for (uint32_t h : g_bodyCache)
-        if (kindOf(h) == kind) s += (s.empty() ? "" : ", ") + nameOf(h);
-    return s.empty() ? std::string("none") : s;
+        if (kindOf(h) == kind) s += (s.empty() ? "" : ", ") + shownName(h);
+    return s.empty() ? i18n::tr("none") : s;
 }
 
 std::vector<uint32_t> carriedOfKind(const Ped& p, int kind) {
@@ -279,7 +281,7 @@ void plan(const std::vector<uint32_t>& weapons, std::vector<uint32_t> want[kKind
         if (k == kOther) continue;
         if (std::find(want[k].begin(), want[k].end(), h) != want[k].end()) continue;
         if (int(want[k].size()) >= kKindCap[k]) {
-            if (extra) *extra += (extra->empty() ? "" : ", ") + nameOf(h);
+            if (extra) *extra += (extra->empty() ? "" : ", ") + shownName(h);
             continue;
         }
         want[k].push_back(h);
@@ -383,12 +385,12 @@ void apply(Loadout lo, bool keepRest) {
             for (uint32_t h : fin) {
                 if (onBody(p, h)) continue;
                 ++changed;
-                if (!carryOne(p, h)) failed.push_back(nameOf(h));
+                if (!carryOne(p, h)) failed.push_back(shownName(h));
             }
             for (uint32_t h : fin) fillAmmo(p, h);
         }
         for (uint32_t h : want[kThrow]) {  // throwables: added where there's room, else replacing (removed, not dropped)
-            if (!onBody(p, h)) { ++changed; if (!carryOne(p, h)) failed.push_back(nameOf(h)); }
+            if (!onBody(p, h)) { ++changed; if (!carryOne(p, h)) failed.push_back(shownName(h)); }
             fillAmmo(p, h);
         }
         uint32_t hand = !want[kLong].empty() ? want[kLong][0] : !want[kHand].empty() ? want[kHand][0] : 0;
@@ -430,7 +432,7 @@ const struct { const char* name; uint32_t w[6]; } kPresets[] = {
                0x40C2BFB8u /*Wortham WCR1*/, 0x027DF103u /*Sledgehammer*/, 0x25EAE03Cu /*Sticky Bomb*/}},
 };
 Loadout preset(size_t i) {
-    Loadout lo{kPresets[i].name, {}};
+    Loadout lo{i18n::tr(kPresets[i].name), {}};
     for (uint32_t h : kPresets[i].w) lo.weapons.push_back(h);
     return lo;
 }
@@ -500,7 +502,7 @@ void setSlots(const std::vector<uint32_t>& weapons) {
     }
 }
 Loadout builderLoadout() {
-    Loadout lo{"your loadout", {}};
+    Loadout lo{i18n::tr("your loadout"), {}};
     for (int s = 0; s < 6; ++s)
         if (uint32_t h = slotHash(s)) lo.weapons.push_back(h);
     return lo;
@@ -552,7 +554,7 @@ void buildLoadoutMenus() {
         buildChoices();
         for (int s = 0; s < 6; ++s) {
             std::vector<std::string> opts{"Keep"};
-            for (uint32_t h : g_choices[kSlotKind[s]]) opts.push_back(nameOf(h));
+            for (uint32_t h : g_choices[kSlotKind[s]]) opts.push_back(shownName(h));
             m.list(kSlotName[s], &g_slot[s], opts,
                    "Keep leaves whatever you carry there. Weapons are sorted into places the way the game carries them.");
         }
@@ -614,7 +616,7 @@ void buildLoadoutMenus() {
         m.info("Weapons", "", [] {
             if (g_savedSel < 0 || g_savedSel >= int(g_saved.size())) return std::string();
             std::string s;
-            for (uint32_t h : g_saved[size_t(g_savedSel)].weapons) s += (s.empty() ? "" : ", ") + nameOf(h);
+            for (uint32_t h : g_saved[size_t(g_savedSel)].weapons) s += (s.empty() ? "" : ", ") + shownName(h);
             return s;
         });
     };
@@ -853,6 +855,7 @@ int buildMenu() {
     g_catMenu = ui::create("Category", "weapon_category");
     int ammo = ui::create("Ammo", "ammo");
     int gun = ui::create("Bullets & Gun Modes", "gun_modes");
+    int aim = aimassist::buildMenu();
 
     ui::get(id)
         .link("Loadouts", g_loadoutsMenu,
@@ -861,6 +864,9 @@ int buildMenu() {
         .link("Give Weapons", giveM, "Every weapon in the game by category, with its real name.")
         .link("Ammo", ammo, "Refill, infinite ammo, no reload.")
         .link("Bullets & Gun Modes", gun, "Explosive and incendiary rounds, teleport / delete / force guns, one-hit kills.")
+        .link("Aim Assist", aim, "Your shots go to the person nearest your crosshair: silent aim inside a circle round it, "
+              "with target filters and a line-of-sight check.")
+        .markNew("0.12.1")
         .action("Drop Current Weapon", "Drops the weapon in your hands.", [] {
             WEAPON::MAKE_PED_DROP_WEAPON(game::me(), TRUE, 0, FALSE, FALSE);
         })
@@ -868,7 +874,7 @@ int buildMenu() {
             uint32_t w = currentWeapon(game::me());
             validate();
             const Weapon* k = find(w);
-            return k ? k->name : (w == kUnarmed ? std::string("Unarmed") : util::fmt("0x%08X", w));
+            return k ? shownName(w) : (w == kUnarmed ? i18n::tr("Unarmed") : util::fmt("0x%08X", w));
         });
 
     ui::get(giveM).rebuild = [](ui::Menu& m) {
@@ -902,12 +908,21 @@ int buildMenu() {
     };
 
     ui::get(ammo)
-        .action("Refill All Ammo", "Max ammo for every weapon.", [] { validate(); refillAll(); util::notify("Ammo refilled"); })
+        .action("Refill All Ammo", "Max ammo for every weapon.", [] { validate(); refillAll(); ::ammo::refillAll(); util::notify("Ammo refilled"); })
         .toggle("Infinite Ammo", &g_infAmmo, "Keeps the weapon in your hands full.")
         .toggle("No Reload", &g_noReload, "Bottomless magazine.", [] {
             if (!g_noReload) WEAPON::SET_PED_INFINITE_AMMO_CLIP(game::me(), FALSE);
         })
-        .action("Remove All Ammo", "Empties every weapon.", [] { WEAPON::_REMOVE_ALL_PED_AMMO(game::me()); });
+        // 0.12.1 (Gamen0ut's #120, #115): no native lowers the ammo on 1.0.2.1 (_REMOVE_ALL_PED_AMMO does nothing,
+        // SET_AMMO_IN_CLIP crashes the game), so the game's ammo records are written instead (ammo.cpp). Infinite Ammo
+        // and No Reload go off first, or they'd fill it straight back.
+        .action("Remove All Ammo", "Empties every gun you carry: no spare ammo and an empty magazine. Throwables are left alone (at 0 they'd be gone). Turns Infinite Ammo and No Reload off.", [] {
+            g_infAmmo = false;
+            g_noReload = false;
+            WEAPON::SET_PED_INFINITE_AMMO_CLIP(game::me(), FALSE);
+            ::ammo::removeAll();
+        })
+        .exp();
 
     ui::get(gun)
         .list("Impact Effect", &g_impact, kImpactNames, "What happens where your shots land.")
@@ -937,4 +952,32 @@ void tick(double now) {
 // The ped you become (asplayer.cpp, 0.11.0): your carried weapons go with you.
 std::vector<uint32_t> carriedList(const Ped& p) { return game::exists(p) ? carriedAll(p) : std::vector<uint32_t>{}; }
 bool giveTo(const Ped& p, uint32_t w) { return game::exists(p) && give(p, w, false); }
+// Spawn by Hash (0.12.0): any weapon the game has, by its hash; named when splitpath-kerosene's list has it.
+bool valid(uint32_t w) { return w && w != kUnarmed && WEAPON::IS_WEAPON_VALID(w); }
+std::string label(uint32_t w) {
+    validate();
+    return find(w) ? shownName(w) : std::string();
+}
+void giveMe(uint32_t w) {
+    const std::string nm = label(w).empty() ? util::fmt("0x%08X", w) : label(w);
+    jobs::post(util::fmt("Giving %s", nm.c_str()).c_str(), [w, nm] {
+        if (give(game::me(), w, true)) { g_bodyAt = -1; util::notify("%s", nm.c_str()); }
+        else util::notify("The game didn't take the %s (the log says why)", nm.c_str());
+    });
+}
+std::vector<std::pair<uint32_t, std::string>> findWeapons(const std::string& text, size_t most) {
+    validate();
+    std::vector<std::pair<uint32_t, std::string>> out;
+    std::vector<std::string> words;
+    for (const std::string& t : util::split(util::lower(util::trim(text)), ' ')) if (!t.empty()) words.push_back(t);
+    if (words.empty()) return out;
+    for (const Weapon& w : g_all) {
+        const std::string n = shownName(w.hash), l = util::lower(n), e = util::lower(w.name);
+        bool all = true;
+        for (const std::string& t : words) if (l.find(t) == std::string::npos && e.find(t) == std::string::npos) { all = false; break; }
+        if (all) out.emplace_back(w.hash, n);
+        if (out.size() >= most) break;
+    }
+    return out;
+}
 }  // namespace weapons

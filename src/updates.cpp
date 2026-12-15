@@ -235,7 +235,8 @@ void finish() {
               c > 0 ? "an update is out" : c == 0 ? "up to date" : "this build is newer");
     if (g_state == State::Outdated && !g_told) {
         g_told = true;
-        util::notify(i18n::tr("splitpath-kerosene %s is out (you have v%s): github.com/splitpath-mods/splitpath-kerosene/releases, or update.bat in the splitpath-kerosene folder").c_str(),
+        // Under Wine the splitpath-kerosene folder has update.sh for Linux beside update.bat (0.12.1).
+        util::notify(wine::scripts(i18n::tr("splitpath-kerosene %s is out (you have v%s): github.com/splitpath-mods/splitpath-kerosene/releases, or update.bat in the splitpath-kerosene folder")).c_str(),
                      latestText().c_str(), KEROSENE_VERSION_STRING);
     }
 }

@@ -823,7 +823,7 @@ void spawn(int n, int type = -1) {
             const uint64_t key = pickModel(preset, int(g_guards.size()), &name, customKey, customName);
             if (!key) {
                 g_pending -= n - i - 1;
-                return util::notify("No usable model for %s in this game build", label.c_str());
+                return util::notify("No usable model for %s in this game build", i18n::tr(label).c_str());
             }
             if (!engine::assets::loadModel(key, 6000)) {
                 util::log("bodyguards: model %s (%016llX) did not load", name.c_str(), (unsigned long long)key);
@@ -863,7 +863,7 @@ void spawn(int n, int type = -1) {
             ++made;
         }
         save();
-        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", label.c_str());
+        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", i18n::tr(label).c_str());
         if (made == 0) return util::notify("Couldn't spawn bodyguards (ViceHook.log)");
         util::notify(made == 1 ? "Bodyguard ready (%d with you)" : "%d bodyguards ready", made == 1 ? alive() : made);
     });
