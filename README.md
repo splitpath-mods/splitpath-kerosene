@@ -12,7 +12,9 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/161b9acf-558c-43f5-8660-17a0b750fb2b" alt="splitpath-kerosene menu: main menu, Player, Vehicle Mods, Vehicle Spawner and Menu Settings" width="100%">
+  <img src="art/portwatch/gallery-1.png" alt="splitpath-kerosene menu: main menu, Player and Menu Settings" width="100%">
+  <img src="art/portwatch/gallery-2.png" alt="splitpath-kerosene menu: Bodyguards &amp; Peds, NPC Duel and Protection &amp; Repair" width="100%">
+  <img src="art/portwatch/gallery-3.png" alt="splitpath-kerosene menu: Lua Scripts and Police Traffic" width="100%">
 </p>
 
 <p align="center">
