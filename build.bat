@@ -101,7 +101,8 @@ if defined LAB_FLAG (echo Building splitpath-kerosene.asi WITH THE DEVELOPER LAB
 rem /Brepro: the same source always builds the same splitpath-kerosene.asi, byte for byte (no time stamps), so a build checked
 rem (or sent to an antivirus vendor) before a release is the very file the release ships.
 rem Lua (third_party\lua) is compiled as C++ (/TP), so a Lua error unwinds through splitpath-kerosene's code like an exception.
-cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /Brepro /D_CRT_SECURE_NO_WARNINGS %LAB_FLAG% /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ /TP src\*.cpp third_party\lua\*.c %RES% /link /Brepro /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib shell32.lib /OUT:build\splitpath-kerosene.asi
+rem /TP would make cl read the .res as C++ too, so the linker gets it (after /link).
+cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /Brepro /D_CRT_SECURE_NO_WARNINGS %LAB_FLAG% /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ /TP src\*.cpp third_party\lua\*.c /link /Brepro /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib shell32.lib %RES% /OUT:build\splitpath-kerosene.asi
 if errorlevel 1 goto fail
 
 echo.
