@@ -1062,7 +1062,7 @@ int buildOptions() {
               "versions too), the tracker, a police siren, nitrous.")
         .link("Performance", perfM, "Engine power, top speed, Grip (a downforce), Max Performance, a speed boost and a dead stop.")
         .link("Vehicle Jump", jumpM, "The vehicle you drive hops 1-10 m on a key you pick, the same height on a bike or a truck.")
-        .link("Protection & Repair", protM, "Increased Mass (a ramming mode), Indestructible, kept repaired, and fixed tyres.")
+        .link("Protection & Repair", protM, "Indestructible, kept repaired, and fixed tyres.")
         .val([] { return g_god ? i18n::tr("Indestructible") : std::string(); })
         .link("Fuel & Keys", fuelM, "Refuel, Infinite Fuel, and starting any car without the Key Cloner.")
         .link("Speedometer", speedo, "Your vehicle's speed on screen: units, position, peak speed and an accuracy check.")
@@ -1130,11 +1130,6 @@ int buildOptions() {
         .right([] { settingsm::clearHotkey(ui::Hotkey::VehicleJump); }, "Clear Hotkey")
         .markNew("0.11.0");
     ui::get(protM)
-        .toggle("Increased Mass", &vmass::on(), "Menyoo's ramming mode: while you're moving, your vehicle can't break, is "
-                "repaired when damaged, is glued to the road and the driver is belted in; every vehicle it touches is "
-                "shoved away with your speed x 3.5 each frame, and you keep your speed. Off: everything goes back.")
-        .list("Mass Strength", &vmass::strength(), vmass::strengthNames(), "How hard Increased Mass shoves what you hit. "
-              "Menyoo (x1) is the original's force.")
         .toggle("Indestructible", &g_god, "Your vehicle can't be damaged and its tyres can't burst.", [] {
             Vehicle v = game::vehicle();
             if (!g_god && v.valid()) {
@@ -1184,7 +1179,6 @@ void tick(double now) {
     vfuel::tick(now);
     vautodrive::tick(now);
     vcustom::tick(now);
-    vmass::tick(now);
     vshop::tick(now);
     // A vehicle that sinks through the ground in its first second is put back where it was made, once.
     for (size_t i = 0; i < g_watch.size();) {

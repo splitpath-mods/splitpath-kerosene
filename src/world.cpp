@@ -291,7 +291,6 @@ void reset() {
 // settings on one page, the population on another (their remembered values stay under "world").
 int buildWorld(int timeM) {
     int id = ui::create("World", "world");
-    const int policeMenu = police::buildMenu();
     const int clearM = ui::create("Clear Area", "world_clear");
     const int popM = ui::create("Traffic & Peds", "world_population");
     ui::get(clearM).rememberAs = "world";
@@ -329,10 +328,7 @@ int buildWorld(int timeM) {
         .toggle("No Random Police", &g_noCops,
                 "No ambient police are created (patrols). Police sent after a wanted level still come.",
                 [] { PED::SET_CREATE_RANDOM_COPS(g_noCops ? FALSE : TRUE); })
-        .exp()
-        .link("Police Traffic", policeMenu,
-              "More patrol cars among ordinary traffic: raises the traffic the game itself creates while it is on "
-              "(the police share of it is the game's own).");
+        .exp();
     ui::get(id)
         .link("Time & Weather", timeM, "Slow motion, the time of day, every weather type of the game, rain, wind and snow.")
         .link("Clear Area", clearM, "Remove the peds and vehicles around you, how far and which, or keep the area clear.")
@@ -346,7 +342,7 @@ int buildWorld(int timeM) {
                 [] { if (!g_riot) stopRiot(); })
         .noSave()
         .toggle("Riot Includes You", &g_riotPlayer, "Rioters may target you too.")
-        .link("Traffic & Peds", popM, "How many cars and people the game creates, peds fleeing from you, no random police, Police Traffic.")
+        .link("Traffic & Peds", popM, "How many cars and people the game creates, peds fleeing from you, no random police.")
         .list("Gravity", &g_gravity, names(kGravity), "World gravity level. Turn Everything Off sets it back to Normal.",
               [] { MISC::SET_GRAVITY_LEVEL(g_gravity); })
         .exp()
@@ -441,7 +437,6 @@ void tick(double now) {
         PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[g_peds]);
         PED::_SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[g_peds]);  // as gta6master holds it too
     }
-    police::tick(now);
     if (g_flee) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(me);
     static double s_nextCops = 0;  // a switch, not a per-frame native: held every 0.75 s in case a script turns it back
     if (g_noCops && now >= s_nextCops) { s_nextCops = now + 0.75; PED::SET_CREATE_RANDOM_COPS(FALSE); }
@@ -517,6 +512,13 @@ void tick(double now) {
         }
         g_rioters.erase(std::remove_if(g_rioters.begin(), g_rioters.end(), [](const Ped& e) { return !game::exists(e); }), g_rioters.end());
     }
+}
+
+// For Lua scripts (splitpath-kerosene): World > Clear Area's sweep at any radius. what: 0 everything, 1 peds, 2
+// vehicles. Keeps you, your cars, bodyguards and story characters. Returns how many peds and vehicles went.
+int clearAround(float r, int what) {
+    const Cleared c = clearArea(r, what, hopsFor(r));
+    return c.peds + c.vehs;
 }
 
 }  // namespace world

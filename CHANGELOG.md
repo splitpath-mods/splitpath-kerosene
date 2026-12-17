@@ -5,6 +5,27 @@ Kerosene was called Vice VI up to 0.4.2-alpha; entries before 0.5.0 use the old 
 Versions follow MAJOR.MINOR.PATCH with a tag while in development (`-alpha`, `-beta`). The version lives in
 `src/version.h`; bump it and add an entry here for every build you hand out.
 
+## 0.12.1-alpha.2 (2026-12-17, splitpath-kerosene)
+
+**The fork is Lua now.** The native menu is upstream Kerosene 0.12.1, feature for feature; every splitpath-kerosene
+feature is a Lua script under **Lua Scripts > Native Scripts**, started the first time you run this version.
+
+### Changed
+
+- **Bodyguards & Peds (Simple Trainer)**, **Duel**, **Increased Mass** and **Police Traffic** moved from the native
+  menu to Lua scripts (`simple_trainer.lua`, `duel.lua`, `increased_mass.lua`, `police_traffic.lua`) at Peds,
+  Vehicles and World. Spawner, Vehicle > Protection & Repair and World > Traffic & Peds are upstream's again.
+- **Lua API 5**: a `peds` table (hire bodyguards into the squad, combat styles, fights, driving tasks, random
+  animations, weapon kits and categories) and a `world` table (`world.clear_area`, World > Clear Area's sweep).
+  `util.arm_ped` also takes an exact weapon hash. See [docs/LUA.md](docs/LUA.md).
+
+### Fixed
+
+- **Native Scripts > World did nothing**: Clear Area, Clear World, Continuous Clear and Delete Nearby Vehicles / Peds
+  now use the same sweep as the native World > Clear Area, and say how many they removed.
+- Random peds (bodyguards, attackers, drivers, duel fighters) are never shop mannequins or arcade characters.
+- The bundled scripts write what they do to `ViceHook.log` (hires, animations, drivers' routes, clears).
+
 ## 0.12.1-alpha (2026-12-14)
 
 **Silent aim, Linux install, the menu in Polish, Body Layers and Explosive Landing.**

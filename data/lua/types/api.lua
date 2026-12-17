@@ -88,7 +88,8 @@ function util.models(kind) end
 function util.is_ped_model(model) end
 ---@return boolean
 function util.is_vehicle_model(model) end
----Gives a weapon kit ("Random Gun", "Assault", "Pistols", ...) and waits until it's done.
+---Gives a weapon kit ("Random Gun", "Assault", "Pistols", ...; peds.weapon_kits()) or one weapon by hash, and waits.
+---@param kit string|integer
 ---@return boolean
 function util.arm_ped(ped, kit) end
 ---@return number?
@@ -380,3 +381,50 @@ function debug.getinfo(level_or_function, what) end
 ---@return string? name
 ---@return string|number|boolean|nil value
 function debug.getlocal(level, index) end
+
+---@class peds API 5: splitpath-kerosene's own ped helpers (its squad, combat styles, driving, animations).
+peds = {}
+---@return boolean ok
+---@return string? why
+function peds.hire_bodyguard(ped) end
+---@return Entity[]
+function peds.bodyguards() end
+function peds.ally(ped) end
+---@return boolean
+function peds.is_human(ped) end
+---@param style {ability?: integer, movement?: integer, range?: integer, target_loss?: integer, on?: string[], off?: string[]}
+function peds.combat_style(ped, style) end
+function peds.fight(ped, target) end
+---@return boolean
+function peds.in_combat_with(ped, target) end
+function peds.ignore_events(ped) end
+---@param now? boolean
+function peds.clear_tasks(ped, now) end
+---@param seat? integer -1 the driver's
+---@return boolean
+function peds.put_in_vehicle(ped, vehicle, seat) end
+---@return Entity?
+function peds.vehicle_of(ped) end
+---@param speed number m/s
+---@param style? integer the game's driving flags (786603 normal)
+---@return boolean
+function peds.drive_to(ped, vehicle, pos, speed, style) end
+---@return boolean
+function peds.drive_wander(ped, vehicle, speed, style) end
+---@return boolean
+function peds.drive_after(ped, vehicle, target, speed, style) end
+---@return string? name
+function peds.play_random_animation(ped) end
+---@return string[]
+function peds.weapon_kits() end
+---@return string[]
+function peds.weapon_categories() end
+---@return {name: string, hash: integer}[]
+function peds.weapons_in(category) end
+
+---@class world API 5
+world = {}
+---World > Clear Area's sweep. what: 0 everything, 1 peds, 2 vehicles. Returns how many went.
+---@param what? integer
+---@return integer
+function world.clear_area(radius, what) end

@@ -38,7 +38,7 @@ constexpr size_t kMaxBlocks = 4096;
 // util.api_version: 2 = directx, filesystem, keys, entity helpers, native_info, sandbox; 3 = saved menu values,
 // hotkeys, colour rows, frame time, sharing between scripts
 // 4 = events, built-in menu controls, textures and debugging
-constexpr int kApiVersion = 4;
+constexpr int kApiVersion = 5;
 constexpr size_t kMaxHandlers = 64;
 constexpr size_t kMaxTextures = 128;  // ViceHook has no texture release call
 constexpr size_t kMaxScriptTextures = 32;
@@ -664,10 +664,13 @@ int k_spawnVehicle(lua_State* L) {
 }
 int k_armPed(lua_State* L) {
     const Entity p = toEntity(L, 1);
-    const std::string kit = luaL_optstring(L, 2, "Random Gun");
-    return postJob(L, "Lua: arm ped", [p, kit](Entity* out) {
+    // A kit by name, or one weapon by its hash (API 5).
+    const bool exact = lua_type(L, 2) == LUA_TNUMBER;
+    const uint32_t hash = exact ? uint32_t(lua_tointeger(L, 2)) : 0;
+    const std::string kit = exact ? std::string() : luaL_optstring(L, 2, "Random Gun");
+    return postJob(L, "Lua: arm ped", [p, kit, exact, hash](Entity* out) {
         if (!game::exists(p)) return false;
-        weapons::armNpc(p, weapons::npcKit(kit));
+        weapons::armNpc(p, exact ? std::vector<uint32_t>{hash} : weapons::npcKit(kit));
         *out = Entity{};  // nothing to hand back (and nothing to delete)
         return true;
     });
@@ -2432,6 +2435,184 @@ function filesystem.write(path, text)
 end
 )LUA";
 
+// ---- peds and world helpers (API 5, splitpath-kerosene) ----------------------------------------------------------
+// What the fork's scripts (Bodyguards & Peds, Duel...) need beyond the natives: splitpath-kerosene's own bodyguard squad,
+// combat styles with this build's flag ids, driving tasks, its animations and World > Clear Area's sweep.
+namespace pd = engine::ped;
+const char* const kCombatFlagNames[] = {
+    "AlwaysFight", "AlwaysFlee", "CanBeOverwhelmed", "CanCharge", "CanChaseTargetOnFoot", "CanCommandeerVehicles",
+    "CanFightArmedPedsWhenNotArmed", "CanInvestigate", "DisableBulletReactions", "DisableEntryReactions",
+    "DisableFleeFromCombat", "DisablePinnedDown", "DisableReactToBuddyShot", "DisableSeekDueToLineOfSight", "DoDrivebys",
+    "FleeIfVehicleDamaged", "FleeWhilstInVehicle", "LeaveVehicles", "MaintainMinDistanceToTarget",
+    "OpenCombatWhenDefensiveAreaIsReached", "PermitChargeBeyondDefensiveArea", "QuitWhenTargetFleesInteractionFight",
+    "SwitchToAdvanceIfCantFindCover", "UseCover", "UseVehicle", "FleeIfAnyPassengerDamagedByTarget", "WaitToFleeUntilSiege",
+    "WaitToFleeUntilBreach", "CanShootFromBoat", "AllowFleeAsAmbientBoatOwner",
+    "FleeIfAmbientAndInDifferentInteriorThanTarget", "IntimidatedWhenDisarmed", "CanArrest", "CanExecuteTarget",
+    "UseSweptSphereFriendlyBlockingDetection"};
+static_assert(std::size(kCombatFlagNames) == size_t(engine::combat::Flag::Count), "combat flag names");
+
+engine::Handle H(lua_State* L, int idx) { return toHandle(toEntity(L, idx)); }
+int clampOpt(lua_State* L, int t, const char* field, int def, int count) {
+    lua_getfield(L, t, field);
+    const int v = lua_isnil(L, -1) ? def : int(toInt(L, -1));
+    lua_pop(L, 1);
+    return v < 0 ? 0 : v >= count ? count - 1 : v;
+}
+void flagList(lua_State* L, int t, const char* field, std::vector<engine::combat::Flag>* out) {
+    lua_getfield(L, t, field);
+    if (lua_istable(L, -1)) {
+        const lua_Integer n = luaL_len(L, -1);
+        for (lua_Integer i = 1; i <= n; ++i) {
+            lua_rawgeti(L, -1, i);
+            const char* name = lua_tostring(L, -1);
+            bool found = false;
+            for (size_t k = 0; name && k < std::size(kCombatFlagNames); ++k)
+                if (icmp(name, kCombatFlagNames[k]) == 0) out->push_back(engine::combat::Flag(k)), found = true;
+            lua_pop(L, 1);
+            if (!found) luaL_error(L, "unknown combat flag '%s'", name ? name : "?");
+        }
+    }
+    lua_pop(L, 1);
+}
+
+int pk_hireBodyguard(lua_State* L) {
+    std::string why;
+    const bool ok = bodyguards::recruit(H(L, 1), &why);
+    lua_pushboolean(L, ok);
+    if (ok) return 1;
+    lua_pushstring(L, why.c_str());
+    return 2;
+}
+int pk_ally(lua_State* L) {
+    if (game::exists(toEntity(L, 1))) bodyguards::ally(H(L, 1));
+    return 0;
+}
+int pk_bodyguards(lua_State* L) {
+    const std::vector<engine::Handle> all = bodyguards::list();
+    lua_createtable(L, int(all.size()), 0);
+    for (size_t i = 0; i < all.size(); ++i) {
+        pushEntity(L, ::toEntity(all[i]));
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
+int pk_isHuman(lua_State* L) {
+    const Entity e = toEntity(L, 1);
+    lua_pushboolean(L, game::exists(e) && game::isPed(e) && pd::isHuman(toHandle(e)));
+    return 1;
+}
+// peds.combat_style(ped, {ability = 0..2, movement = 0..3, range = 0..3, target_loss = 0..2, on = {...}, off = {...}})
+int pk_combatStyle(lua_State* L) {
+    const engine::Handle p = H(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    namespace cb = engine::combat;
+    cb::Style s;
+    s.ability = cb::Ability(clampOpt(L, 2, "ability", 2, int(cb::Ability::Count)));
+    s.movement = cb::Movement(clampOpt(L, 2, "movement", 0, int(cb::Movement::Count)));
+    s.range = cb::Range(clampOpt(L, 2, "range", 2, int(cb::Range::Count)));
+    s.targetLoss = cb::TargetLoss(clampOpt(L, 2, "target_loss", 1, int(cb::TargetLoss::Count)));
+    flagList(L, 2, "on", &s.on);
+    flagList(L, 2, "off", &s.off);
+    if (game::exists(toEntity(L, 1))) cb::apply(p, s);
+    return 0;
+}
+int pk_fight(lua_State* L) {
+    if (game::exists(toEntity(L, 1)) && game::exists(toEntity(L, 2))) pd::fight(H(L, 1), H(L, 2));
+    return 0;
+}
+int pk_inCombatWith(lua_State* L) {
+    lua_pushboolean(L, game::exists(toEntity(L, 1)) && game::exists(toEntity(L, 2)) && pd::inCombatWith(H(L, 1), H(L, 2)));
+    return 1;
+}
+int pk_ignoreEvents(lua_State* L) {
+    if (game::exists(toEntity(L, 1))) pd::ignoreEvents(H(L, 1));
+    return 0;
+}
+int pk_clearTasks(lua_State* L) {
+    if (game::exists(toEntity(L, 1))) pd::clearTasks(H(L, 1), lua_toboolean(L, 2));
+    return 0;
+}
+int pk_putInVehicle(lua_State* L) {
+    const bool ok = game::exists(toEntity(L, 1)) && game::exists(toEntity(L, 2)) &&
+                    pd::putInVehicle(H(L, 1), H(L, 2), int(luaL_optinteger(L, 3, -1)));
+    lua_pushboolean(L, ok);
+    return 1;
+}
+int pk_vehicleOf(lua_State* L) {
+    if (!game::exists(toEntity(L, 1))) return 0;
+    pushEntity(L, ::toEntity(pd::vehicleUsing(H(L, 1))));
+    return 1;
+}
+engine::Vec3 vec(const Vector3& v) { return engine::Vec3{v.x, v.y, v.z}; }
+// peds.drive_to(ped, vehicle, pos, speed_ms, style), drive_wander(ped, vehicle, speed_ms, style),
+// drive_after(ped, vehicle, target, speed_ms, style): false when this build has no such task.
+int pk_driveTo(lua_State* L) {
+    const bool ok = game::exists(toEntity(L, 1)) && pd::driveTo(H(L, 1), H(L, 2), vec(toV3(L, 3)), float(luaL_checknumber(L, 4)),
+                                                                uint32_t(luaL_optinteger(L, 5, 786603)));
+    lua_pushboolean(L, ok);
+    return 1;
+}
+int pk_driveWander(lua_State* L) {
+    const bool ok = game::exists(toEntity(L, 1)) &&
+                    pd::driveWander(H(L, 1), H(L, 2), float(luaL_checknumber(L, 3)), uint32_t(luaL_optinteger(L, 4, 786603)));
+    lua_pushboolean(L, ok);
+    return 1;
+}
+int pk_driveAfter(lua_State* L) {
+    const Entity t = toEntity(L, 3);
+    const bool isVeh = game::exists(t) && !game::isPed(t);
+    const bool ok = game::exists(toEntity(L, 1)) && game::exists(t) &&
+                    pd::driveAfter(H(L, 1), H(L, 2), toHandle(t), isVeh, float(luaL_checknumber(L, 4)),
+                                   uint32_t(luaL_optinteger(L, 5, 786603)));
+    lua_pushboolean(L, ok);
+    return 1;
+}
+int pk_playRandomAnimation(lua_State* L) {
+    const std::string name = anims::playRandomOn(toEntity(L, 1));
+    if (name.empty()) return 0;
+    lua_pushstring(L, name.c_str());
+    return 1;
+}
+// peds.weapon_kits(): every name util.arm_ped takes. peds.weapon_categories(), peds.weapons_in(category): {name, hash}.
+int pk_weaponKits(lua_State* L) {
+    std::vector<std::string> all = {"Assault", "Close Quarters", "Marksman", "Heavy", "Random Loadout", "Gun + Sidearm", "Random Gun"};
+    for (const std::string& c : weapons::npcCategories()) all.push_back(c);
+    lua_createtable(L, int(all.size()), 0);
+    for (size_t i = 0; i < all.size(); ++i) {
+        lua_pushstring(L, all[i].c_str());
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
+int pk_weaponCategories(lua_State* L) {
+    const std::vector<std::string> all = weapons::npcCategories();
+    lua_createtable(L, int(all.size()), 0);
+    for (size_t i = 0; i < all.size(); ++i) {
+        lua_pushstring(L, all[i].c_str());
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
+int pk_weaponsIn(lua_State* L) {
+    const auto all = weapons::npcWeaponsIn(luaL_checkstring(L, 1));
+    lua_createtable(L, int(all.size()), 0);
+    for (size_t i = 0; i < all.size(); ++i) {
+        lua_createtable(L, 0, 2);
+        lua_pushstring(L, all[i].first.c_str());
+        lua_setfield(L, -2, "name");
+        lua_pushinteger(L, lua_Integer(all[i].second));
+        lua_setfield(L, -2, "hash");
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
+int w_clearArea(lua_State* L) {
+    const float r = float(luaL_optnumber(L, 1, 100));
+    const int what = int(luaL_optinteger(L, 2, 0));
+    lua_pushinteger(L, world::clearAround(r < 1.f ? 1.f : r, what < 0 || what > 2 ? 0 : what));
+    return 1;
+}
+
 void reg(lua_State* L, const char* table, const luaL_Reg* fns) {
     lua_getglobal(L, table);
     if (lua_isnil(L, -1)) {
@@ -2611,6 +2792,18 @@ lua_State* makeState(Script& s) {
                                      {"list_files", fs_listFiles}, {nullptr, nullptr}};
     static const luaL_Reg debugFns[] = {{"traceback", dbg_traceback}, {"getinfo", dbg_getinfo},
                                         {"getlocal", dbg_getlocal}, {nullptr, nullptr}};
+    static const luaL_Reg pedFns[] = {{"hire_bodyguard", pk_hireBodyguard}, {"bodyguards", pk_bodyguards}, {"ally", pk_ally},
+                                      {"is_human", pk_isHuman}, {"combat_style", pk_combatStyle}, {"fight", pk_fight},
+                                      {"in_combat_with", pk_inCombatWith}, {"ignore_events", pk_ignoreEvents},
+                                      {"clear_tasks", pk_clearTasks}, {"put_in_vehicle", pk_putInVehicle},
+                                      {"vehicle_of", pk_vehicleOf}, {"drive_to", pk_driveTo}, {"drive_wander", pk_driveWander},
+                                      {"drive_after", pk_driveAfter}, {"play_random_animation", pk_playRandomAnimation},
+                                      {"weapon_kits", pk_weaponKits}, {"weapon_categories", pk_weaponCategories},
+                                      {"weapons_in", pk_weaponsIn},
+                                      {nullptr, nullptr}};
+    static const luaL_Reg worldFns[] = {{"clear_area", w_clearArea}, {nullptr, nullptr}};
+    reg(L, "peds", pedFns);
+    reg(L, "world", worldFns);
     reg(L, "debug", debugFns);
     reg(L, "util", utilFns);
     reg(L, "menu", menuFns);
@@ -3046,9 +3239,25 @@ void tick(double now) {
     if (!g_autoStarted && game::me().valid()) {
         g_autoStarted = true;
         scan();
-        // The first time, with no list yet: the scripts Kerosene ships that are meant to be on.
+        // The first time, with no list yet: the scripts splitpath-kerosene ships that are meant to be on. A bundled script
+        // added in a later version (scripts\bundled.txt doesn't list it yet) starts once too, so an update brings it in.
+        static const char* const kBundled[] = {"vehicle_theft", "utilities", "simple_trainer", "duel", "increased_mass",
+                                               "police_traffic"};
         std::vector<std::string> lines = util::readLines(runningFile());
-        if (!util::fileExists(runningFile())) lines = {"vehicle_theft", "utilities"};
+        if (!util::fileExists(runningFile())) lines.clear();
+        const std::wstring bundledFile = scriptsDir() + L"bundled.txt";
+        std::vector<std::string> known = util::readLines(bundledFile);
+        if (!util::fileExists(runningFile())) known.clear();  // nothing chosen yet: all of them
+        else if (!util::fileExists(bundledFile)) known = {"vehicle_theft", "utilities"};  // from before the fork's features became scripts
+        std::string knownText = "# splitpath-kerosene: bundled scripts already offered once (a new one starts the first time)\r\n";
+        for (const char* b : kBundled) {
+            knownText += std::string(b) + "\r\n";
+            bool seen = false;
+            for (const std::string& k : known)
+                if (icmp(util::trim(k).c_str(), b) == 0) seen = true;
+            if (!seen && std::find(lines.begin(), lines.end(), std::string(b)) == lines.end()) lines.push_back(b);
+        }
+        util::writeFile(bundledFile, knownText);
         for (const std::string& line : lines) {
             const std::string name = util::trim(line);
             if (name.empty() || name[0] == '#') continue;

@@ -10,16 +10,23 @@ upstream.
 
 ## What the fork adds
 
+**The fork is Lua.** The native menu is upstream Kerosene's code, feature for feature. What the fork adds is a Lua
+scripting layer (`src/lua_api.cpp`, plus the API calls into upstream's own systems it needs) and its features as
+Lua scripts in `data/scripts`.
+
 | Feature | Where in the menu | Code |
 |---|---|---|
-| **Lua Scripts**: runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and its own API (menus, natives, entities, coroutines, on-screen drawing, keys, files, saved menu values, hotkeys you can rebind, colour pickers, sharing between scripts, per-script frame time, event callbacks, built-in controls, textures, debug helpers and a console in API 4), sandboxed to the mod's folder, with all 6,829 natives from the newest NativeDB and editor annotations. | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
+| **Lua Scripts**: runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. It uses Lua 5.4.7 built into the `.asi` and its own API (menus, natives, entities, coroutines, on-screen drawing, keys, files, saved menu values, hotkeys you can rebind, colour pickers, sharing between scripts, per-script frame time, event callbacks, built-in controls, textures, debug helpers and a console in API 4; in API 5 splitpath-kerosene's own bodyguard squad, combat styles, driving tasks, weapon kits and World > Clear Area's sweep), sandboxed to the mod's folder, with all 6,829 natives from the newest NativeDB and editor annotations. | Main menu > Lua Scripts | `src/lua_api.cpp`, `data/lua/natives.lua`, [docs/LUA.md](docs/LUA.md) |
 | **Vehicle Theft** (example script): a group of NPCs spawn nearby and steal the nearest vehicle. Each one walks up, finds it locked, smashes the window and sets off the alarm, then hotwires it and drives off. | Lua Scripts > Native Scripts > Vehicles > Vehicle Theft | `data/scripts/vehicle_theft.lua` |
 | **World, vehicle and ped utilities** for area cleanup, gravity, traffic, your vehicle and nearby peds. | Lua Scripts > Native Scripts > World, Vehicles or Peds | `data/scripts/utilities.lua` |
-| **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, spawned or saved peds hired as bodyguards, and animations on your guards. | Spawner > Bodyguards & Peds (Simple Trainer) | `src/bodyguards.cpp`, `src/peds.cpp`, `src/animations.cpp` |
-| **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Bodyguards & Peds > Duel | `src/duel.cpp` |
-| **NPC weapon kits**: peds you spawn or hire are given their weapons through the game's inventory, so they no longer spawn unarmed. | Ped Spawner, NPC Inspector, Duel | `src/weapons.cpp`, `src/game.cpp` |
-| **Police Traffic**: more patrol cars in ordinary traffic. | World > Traffic & Peds > Police Traffic | `src/police.cpp` |
-| **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Vehicle > Protection & Repair | `src/mass.cpp` |
+| **Bodyguards & Peds**: random or custom-model bodyguards, random weapons, drivers that follow you or drive you around, attackers, hiring the nearest ped, and animations on your guards. Guards join upstream's squad (Spawner > Bodyguards). | Lua Scripts > Native Scripts > Peds > Bodyguards & Peds (Simple Trainer) | `data/scripts/simple_trainer.lua` |
+| **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Lua Scripts > Native Scripts > Peds > Duel | `data/scripts/duel.lua` |
+| **NPC weapon kits**: the scripts' peds are given their weapons through the game's inventory (`util.arm_ped`), so they don't spawn unarmed. The native menu keeps upstream's loadouts. | `util.arm_ped`, `peds.weapon_kits()` | `src/weapons.cpp` |
+| **Police Traffic**: more patrol cars in ordinary traffic. | Lua Scripts > Native Scripts > World > Police Traffic | `data/scripts/police_traffic.lua` |
+| **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Lua Scripts > Native Scripts > Vehicles > Increased Mass | `data/scripts/increased_mass.lua` |
+
+The native menu is upstream Kerosene's, renamed: every fork feature above is a script, so it can be stopped,
+edited and reloaded like any other, and upstream merges stay clean.
 
 ## Building
 
@@ -36,8 +43,8 @@ as C++ (`/TP`), so a Lua error unwinds through splitpath-kerosene's code like an
   contributors ([MAFINS/MenyooSP](https://github.com/MAFINS/MenyooSP), GPL-3.0). It is written again for this
   game's natives; none of Menyoo's code is included.
 - The **Bodyguards & Peds** page has the feature set of Simple Trainer's bodyguard and ped menus.
-  Both are independent
-  rewrites: no code from those projects is included, and they are not affiliated with this fork.
+  It is an independent
+  rewrite: no code from that project is included, and it is not affiliated with this fork.
 - GTA VI natives and task names: [VISE](https://github.com/letilav0/VISE) by letilav0 (MIT) and SixNG by holdmysocks
   (the game's enum names), both already credited upstream (see `release/THIRD-PARTY.txt`).
 

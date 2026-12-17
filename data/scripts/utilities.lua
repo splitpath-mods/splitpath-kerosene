@@ -4,6 +4,12 @@ math.randomseed(os.time())
 
 local vehicles = menu.category("Vehicles")
 
+-- A toast that also goes to ViceHook.log, so a test session can be read back afterwards.
+local function say(msg)
+    util.toast(msg)
+    util.log("utilities: " .. msg)
+end
+
 local warned = {}
 local function call(tag, fn, ...)
     local ok, err = pcall(fn, ...)
@@ -18,55 +24,41 @@ local function me() return players.user_ped() end
 local function my_car() return entities.get_user_vehicle_as_handle() end
 
 -- ===================================================================== World
-local world = menu.category("World")
+local world_page = menu.category("World")
 local clear_radius = 100
 local continuous = false
 
-menu.slider(world, "Clear Radius", {}, "Metres around you.", 10, 500, 100, 10, function(v) clear_radius = v end)
+menu.slider(world_page, "Clear Radius", {}, "Metres around you.", 10, 500, 100, 10, function(v) clear_radius = v end)
 
-local function clear_area(r)
-    local p = entities.get_position(me())
-    call("clear_area", function() MISC.CLEAR_AREA(p, r, 0) end)
+-- World > Clear Area's own sweep (API 5): the game's CLEAR_AREA alone does nothing visible in this game, so this
+-- removes what's around you the way the World page does. Keeps you, your cars, bodyguards and story characters.
+local function clear_area(r, what)
+    return world.clear_area(r, what or 0)
 end
 
-menu.action(world, "Clear Area", {}, "Clear the peds and vehicles around you.", function()
-    clear_area(clear_radius)
-    util.toast("Area cleared")
+menu.action(world_page, "Clear Area", {}, "Remove the peds and vehicles within the clear radius.", function()
+    say(clear_area(clear_radius) .. " removed")
 end)
 
-menu.action(world, "Clear World", {}, "Clear everything the game will clear, far out.", function()
-    clear_area(10000)
-    util.toast("World cleared")
+menu.action(world_page, "Clear World", {}, "Remove the peds and vehicles as far out as the game has them (about 1 km).", function()
+    say(clear_area(1000) .. " removed")
 end)
 
-menu.toggle(world, "Continuous Clear", {}, "Clear the area again every 1.5 s while this is on.", function(on)
+menu.toggle(world_page, "Continuous Clear", {}, "Clear the area again every 1.5 s while this is on.", function(on)
     continuous = on
+    util.log("utilities: continuous clear " .. (on and "on" or "off"))
 end, false)
 
-menu.slider(world, "Gravity Level", {}, "0 is normal, 3 is almost none.", 0, 3, 0, 1, function(v)
-    call("gravity", function() MISC.SET_GRAVITY_LEVEL(v) end)
+menu.slider(world_page, "Gravity Level", {}, "0 is normal, 3 is almost none.", 0, 3, 0, 1, function(v)
+    if call("gravity", function() MISC.SET_GRAVITY_LEVEL(v) end) then util.log("utilities: gravity level " .. v) end
 end)
 
-menu.action(world, "Delete Nearby Vehicles", {}, "Delete vehicles within the clear radius (yours is kept).", function()
-    local mine = my_car()
-    local n = 0
-    for _, v in ipairs(entities.nearby_vehicles(clear_radius, 64)) do
-        if v ~= mine and entities.exists(v) then
-            if call("delete_vehicle", function() entities.delete(v) end) then n = n + 1 end
-        end
-    end
-    util.toast(n .. " vehicle(s) deleted")
+menu.action(world_page, "Delete Nearby Vehicles", {}, "Delete the vehicles within the clear radius (yours are kept).", function()
+    say(clear_area(clear_radius, 2) .. " vehicle(s) deleted")
 end)
 
-menu.action(world, "Delete Nearby Peds", {}, "Delete people within the clear radius.", function()
-    local m = me()
-    local n = 0
-    for _, p in ipairs(entities.nearby_peds(clear_radius, 64)) do
-        if p ~= m and entities.exists(p) then
-            if call("delete_ped", function() entities.delete(p) end) then n = n + 1 end
-        end
-    end
-    util.toast(n .. " ped(s) deleted")
+menu.action(world_page, "Delete Nearby Peds", {}, "Delete the people within the clear radius (your bodyguards are kept).", function()
+    say(clear_area(clear_radius, 1) .. " ped(s) deleted")
 end)
 
 local next_clear = 0
@@ -182,7 +174,7 @@ end
 
 menu.action(ppl, "Fill My Car With Peds", {}, "Puts nearby people in every free seat of your car.", function()
     local v = my_car()
-    if not v then return util.toast("Get in a car first") end
+    if not v then return say("Get in a car first") end
     local m = me()
     local seated = 0
     for _, p in ipairs(entities.nearby_peds(60, 32)) do
@@ -200,7 +192,7 @@ menu.action(ppl, "Fill My Car With Peds", {}, "Puts nearby people in every free 
             end
         end
     end
-    util.toast(seated .. " ped(s) put in the car")
+    say(seated .. " ped(s) put in the car")
 end)
 
 menu.action(ppl, "Ambush: 5 Attackers", {}, "Spawn five armed attackers around you.", function()
@@ -221,7 +213,7 @@ menu.action(ppl, "Ambush: 5 Attackers", {}, "Spawn five armed attackers around y
             made = made + 1
         end
     end
-    util.toast(made .. " attacker(s) spawned")
+    say(made .. " attacker(s) spawned")
 end)
 
 menu.action(ppl, "Tell Nearby Peds to Arrest Me", {}, "Experimental: every nearby ped is told to arrest you.", function()
@@ -234,5 +226,5 @@ menu.action(ppl, "Tell Nearby Peds to Arrest Me", {}, "Experimental: every nearb
             if call("arrest", function() TASK.TASK_ARREST_PED(p, m) end) then n = n + 1 end
         end
     end
-    util.toast(n .. " ped(s) told to arrest you")
+    say(n .. " ped(s) told to arrest you")
 end)

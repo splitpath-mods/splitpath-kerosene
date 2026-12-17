@@ -353,14 +353,6 @@ bool refuel(const Vehicle& v);
 bool& infinite();                      // Vehicle > Fuel & Keys > Infinite Fuel
 void tick(double now);
 }  // namespace vfuel
-// Increased mass (mass.cpp): Menyoo's "Increased Mass" for the vehicle you are driving. UI fiber only.
-namespace vmass {
-bool supported();
-bool& on();          // Vehicle Options > Increased Mass
-int& strength();     // Vehicle Options > Mass Strength (index; 1 = Menyoo's)
-std::vector<std::string> strengthNames();
-void tick(double now);
-}  // namespace vmass
 // Police Siren (siren.cpp, 0.11.0, from Gamen0ut's #70; Vehicle > Vehicle Modifications): the four parts every police
 // car's siren comes with, put on any car or motorbike with the game's own add routine; the horn then runs it, as in a
 // police car. Build 1.0.2.1 only.
@@ -406,8 +398,6 @@ void playAs(const Ped& ped);       // Play as this NPC (a job): says why not, or
 bool isLookSaved(uint64_t model, int index);     // Saved Character Looks (0.10.1, woxa99's pull request #20)
 void toggleSavedLook(uint64_t model, int index); // star or unstar look `index` of a model (saved_character_looks.ini)
 Ped clothingCandidate();                         // Select Nearest Ped: the person you face within 10 m, else the nearest within 40 m
-Ped lastSpawned();                               // the Ped Spawner's last ped, if it is still in the world
-int buildTrainer();                              // Bodyguards & Peds (Simple Trainer): the page, with Duel linked from it
 }  // namespace peds
 // Lua scripts (lua_api.cpp): mods\splitpath-kerosene\scripts\*.lua with its own API (docs/LUA.md). Story mode only.
 namespace luaapi {
@@ -416,16 +406,6 @@ void tick(double now);           // UI fiber: runs the scripts' coroutines
 void stopAll(bool remember);     // remember: they don't start again at the next load
 void setRoot(const char* name, int page);  // menu.ref_by_path's built-in rows: where "Player" and "Vehicle" start
 }  // namespace luaapi
-// Duel (duel.cpp): two armed NPCs that fight each other, with a weapon loadout each.
-namespace duel {
-int buildMenu();
-void tick();
-}  // namespace duel
-// Police Traffic (police.cpp): more patrol cars among ordinary traffic, no vehicles of our own.
-namespace police {
-int buildMenu();
-void tick(double now);
-}  // namespace police
 // The ped you become fights like your story character (asplayer.cpp, 0.11.0): its side, interaction personality, health
 // and weapons go with control, and come back to an NPC you borrowed when control leaves it.
 namespace asplayer {
@@ -492,7 +472,8 @@ namespace npc       { int buildMenu(); void tick(double now); void drawHud(); vo
 // Weather (weather.cpp, 0.9.2): forced now and persistent; Keep also stops the game's weather update.
 namespace weather   { void addItems(int menu); void apply(int i); bool applyName(const std::string& name); void logState(const char* tag); void snowLab(float v); void snowLevelLab(float v); void dumpTypes();
                       void backToNormal(); void reset(); void tick(double now); }
-namespace world     { int buildWorld(int timeM); int buildTime(); int buildMission(); void tick(double now); void reset(); void labArea(float r, uint32_t flags); }
+namespace world     { int buildWorld(int timeM); int buildTime(); int buildMission(); void tick(double now); void reset(); void labArea(float r, uint32_t flags);
+                      int clearAround(float r, int what); }  // clearAround: for Lua scripts
 namespace freecam {
 int buildMenu();
 void tick(double now, float dt);
@@ -651,7 +632,7 @@ void tick(double now);
 namespace sandbox { int buildMenu(); void tick(double now); void reset(); void recoverAfterReload(); }
 namespace selftest  { void tick(double now); }
 namespace lab       { void tick(double now); }
-namespace anims     { int buildMenu(); void trainerRows(ui::Menu& m); }  // scenario animations (animations.cpp)
+namespace anims     { int buildMenu(); std::string playRandomOn(const Ped& p); }  // scenario animations (animations.cpp)
 namespace weapons  {
 int buildMenu();
 std::vector<uint32_t> carriedList(const Ped& p);  // the weapons on p's body (what its wheel shows)

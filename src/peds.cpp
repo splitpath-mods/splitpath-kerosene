@@ -41,7 +41,6 @@ std::string part(const std::string& c, int i) {
     return size_t(i) < v.size() ? v[size_t(i)] : std::string();
 }
 bool g_showRejected = false, g_spawnHere = false, g_despawnPrev = false;
-bool g_asGuard = false;  // Ped Spawner: what it spawns joins your bodyguards
 std::vector<Ped> g_spawned;
 Ped g_last;
 std::string g_lastName;
@@ -251,13 +250,6 @@ Ped nearestPlayable(bool* mission = nullptr) {
     return Ped{};
 }
 
-// Hands a spawned ped to the Bodyguards page; says why not when it can't be one.
-void hireSpawned(const Ped& p, const std::string& label) {
-    std::string why;
-    if (bodyguards::recruit(toHandle(p), &why)) util::notify("%s works for you now", label.c_str());
-    else util::notify("%s can't be a bodyguard: %s", label.c_str(), why.c_str());
-}
-
 void pruneSpawned() {
     g_spawned.erase(std::remove_if(g_spawned.begin(), g_spawned.end(), [](const Ped& p) { return !game::exists(p); }), g_spawned.end());
 }
@@ -267,8 +259,7 @@ void pruneSpawned() {
 // the last ped (Despawn Previous is the Ped Spawner's), so several can stand around together.
 void spawnBeside(uint64_t key, const std::string& label, std::function<void(const Ped&)> then = nullptr) {
     const bool dropPrev = g_despawnPrev && !then;
-    const bool asGuard = g_asGuard && !then;
-    jobs::post(util::fmt("Spawning %s", label.c_str()).c_str(), [key, label, dropPrev, asGuard, then] {
+    jobs::post(util::fmt("Spawning %s", label.c_str()).c_str(), [key, label, dropPrev, then] {
         const bool loaded = game::loadModel(key, 6000);
         util::log("ped spawn \"%s\": key 0x%016llX loaded %d ped %d", label.c_str(), (unsigned long long)key, loaded, game::modelIsPed(key));
         if (!game::modelIsPed(key)) {
@@ -303,8 +294,7 @@ void spawnBeside(uint64_t key, const std::string& label, std::function<void(cons
         g_last = p;
         g_lastName = label;
         npc::select(p);  // 0.10.0: the NPC Inspector (and its Clothing page) works on the ped you just made
-        if (asGuard) hireSpawned(p, label);
-        else util::notify("Spawned %s", label.c_str());
+        util::notify("Spawned %s", label.c_str());
         if (then) then(p);
     });
 }
@@ -369,15 +359,6 @@ void spawnSavedNpc(int slot) {
     const uint64_t model = wardrobe::savedNpcModel(slot);
     if (!model) return util::notify("Saved NPC %d is empty", slot);
     spawnBeside(model, models::prettyName(nameOf(model)), [slot](const Ped& p) { wardrobe::dressSavedNpc(p, slot); });
-}
-void hireSavedNpc(int slot) {
-    const uint64_t model = wardrobe::savedNpcModel(slot);
-    if (!model) return util::notify("Saved NPC %d is empty", slot);
-    const std::string label = models::prettyName(nameOf(model));
-    spawnBeside(model, label, [slot, label](const Ped& p) {
-        wardrobe::dressSavedNpc(p, slot);
-        if (game::exists(p)) hireSpawned(p, label);
-    });
 }
 void becomeSavedNpc(int slot) {
     const uint64_t model = wardrobe::savedNpcModel(slot);
@@ -602,36 +583,6 @@ void toggleSavedLook(uint64_t model, int index) {
 
 // The ped the Clothing page should dress (Select Nearest Ped, from woxa99's pull request #20): the person you face within
 // 10 m, else the nearest living person within 40 m; not you or your hidden story character.
-Ped lastSpawned() { return game::exists(g_last) ? g_last : Ped{}; }
-
-// Bodyguards & Peds (Simple Trainer): the bodyguard and ped features that follow that trainer's menus, on one page.
-// Bodyguards and Animations add their own rows (bodyguards::trainerRows, anims::trainerRows); the ped rows are here.
-int buildTrainer() {
-    const int id = ui::create("Bodyguards & Peds (Simple Trainer)", "trainer_guards_peds");
-    const int duelMenu = duel::buildMenu();
-    static int s_savedSlot = 1;
-    ui::get(id).rebuild = [duelMenu](ui::Menu& m) {
-        bodyguards::trainerRows(m);
-        // ---- peds ----
-        m.link("Duel", duelMenu, "Pairs of armed NPCs that fight each other: each fighter's model, weapons, health, accuracy, "
-               "skill and style, team or free-for-all.")
-            .toggle("Spawn as Bodyguard", &g_asGuard, "Every ped you spawn in Spawner > Ped Spawner joins your bodyguards (armed and "
-                    "toughened as on the Bodyguards page). Not police or animals.")
-            .action("Make Last Spawned a Bodyguard", "The last ped the Ped Spawner made joins your bodyguards.", [] {
-                pruneSpawned();
-                if (!game::exists(g_last)) return util::notify("Spawn a ped in Spawner > Ped Spawner first");
-                hireSpawned(g_last, g_lastName);
-            })
-            .val([] { pruneSpawned(); return game::exists(g_last) ? g_lastName : std::string("-"); })
-            .integer("Saved NPC", &s_savedSlot, 1, wardrobe::savedNpcSlots(), 1, "%d", "Which of Model Changer > Saved NPCs to hire.")
-            .action("Hire Saved NPC as Bodyguard", "Spawn the saved NPC above, dressed as they were saved, and they join your "
-                    "bodyguards.", [] { hireSavedNpc(s_savedSlot); })
-            .val([] { return wardrobe::savedNpcModel(s_savedSlot) ? wardrobe::savedNpcLabel(s_savedSlot) : i18n::tr("empty"); });
-        anims::trainerRows(m);
-    };
-    return id;
-}
-
 Ped clothingCandidate() {
     const Ped original = game::basePed();
     auto ok = [&](const Ped& p) { return p != original && !PED::IS_PED_DEAD_OR_DYING(p, TRUE) && PED::IS_PED_HUMAN(p); };
@@ -1006,7 +957,6 @@ int buildMenu() {
 // UI fiber, every frame: the Restore Original Character hotkey, and four times a second the limits notice and Phone
 // Guard (four natives while you're a model, none while you're yourself), skipped while a job runs.
 void tick(double now) {
-    duel::tick();  // the fork's Duel, every frame
     if (ui::hotkeyPressed(ui::Hotkey::RestoreCharacter)) restoreOriginal();
     static double next = 0;
     if (now < next || jobs::busy()) return;

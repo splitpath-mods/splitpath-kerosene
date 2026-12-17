@@ -453,11 +453,11 @@ void spawnSquad(int n);
 void dismissAll();
 void logState();
 void labTrace(bool on);  // lab bg trace on|off: what each guard does in a fight, in ViceHook.log
-// Make an existing ped one of your bodyguards (the Ped Spawner's "Spawn as Bodyguard", Saved NPCs' "Hire as
-// Bodyguard"). False, with why, when the squad is full, it's police, the player, or already a guard.
+// For Lua scripts (lua_api.cpp; splitpath-kerosene): make an existing ped one of your bodyguards, the way Recruit
+// Aimed Ped does. False, with why, when the squad is full, it's police, the player, or already a guard.
 bool recruit(const engine::Handle& p, std::string* why = nullptr);
 std::vector<engine::Handle> list();  // the guards still standing
-void trainerRows(ui::Menu& m);       // its rows on Bodyguards & Peds (Simple Trainer)
+void ally(const engine::Handle& p);   // on your side and hardened like a guard, not in the squad
   // lab: each guard's group, relationship, distance, combat state
 }  // namespace bodyguards
 namespace peds {

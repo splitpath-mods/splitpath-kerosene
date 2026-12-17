@@ -197,8 +197,8 @@ int buildMenu() {
                 "cast, your bodyguards, animals or anyone in a vehicle: Model Changer > Copy Nearest NPC copies them). Model Changer > Restore Original Character brings you back; they stay in the world.", [] {
             if (needSel()) peds::playAs(g_sel);
         })
-        .list("Weapon Set", &g_weaponSet, sets, "Which weapon kit to hand over: a built-in loadout, Random Loadout, Gun + Sidearm, a random gun, or one random weapon of a category.")
-        .action("Give Weapons", "Give the selected ped the weapon kit above (added to what it carries; armed a moment later).", [] {
+        .list("Weapon Set", &g_weaponSet, sets, "Which of the game's weapon sets to hand over.")
+        .action("Give Weapons", "Give the selected ped the weapon set above (replaces what it carries).", [] {
             if (!needSel()) return;
             game::giveWeaponSet(g_sel, g_weaponSet);
             util::notify("Gave the %s set", i18n::tr(game::kWeaponSetNames[g_weaponSet]).c_str());

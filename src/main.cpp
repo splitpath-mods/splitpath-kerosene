@@ -88,7 +88,6 @@ void buildMenus() {
     const int playerM = player::buildMenu(wardrobeM, modelChangerM, animsM);
     const int weaponsM = weapons::buildMenu();
     const int vehicleM = vehicles::buildOptions();
-    const int trainerM = peds::buildTrainer();
     const int locs = locations::buildMenu();
     const int teleportM = bookmarks::buildMenu();
     const int vspawner = vehicles::buildSpawner();
@@ -115,8 +114,6 @@ void buildMenus() {
         .link("Ped Spawner", peds::spawnerMenu(), "Any ped in front of you: story characters, police, gangs, animals, by "
               "category or by name, and dressed as you like.")
         .link("Bodyguards", guardsM, "Armed guards that follow you, ride with you and fight anyone who comes for you.")
-        .link("Bodyguards & Peds (Simple Trainer)", trainerM, "Random and custom bodyguards, random weapons, drivers that follow "
-              "you or drive you, attackers, Duel, spawned and saved peds as bodyguards, animations on your guards.")
         .link("Spawn by Hash", hashspawn::buildMenu(), "Anything the game has, by its hash or name: vehicles, peds and animals "
               "(spawn or become), objects, clothing and accessories (wear), vehicle parts, weapons and presets. Ctrl+V pastes.",
               [] { hashspawn::preset(hashspawn::kAuto); })
@@ -133,7 +130,7 @@ void buildMenus() {
             .link("Vehicle", vehicleM, "Repair and flip, Auto Drive, Vehicle Modifications (paint, presets, a police siren, nitrous), performance, "
                   "Grip, Vehicle Jump, fuel and keys, the speedometer.")
             .link("Teleport", teleportM, "The waypoint, Undo Last Teleport, 1,400+ named places, your saved locations, coordinates.")
-            .link("Spawner", spawnerM, "Vehicles, peds, bodyguards, the Simple Trainer page (Duel, drivers, attackers) and anything by its hash.")
+            .link("Spawner", spawnerM, "Vehicles, peds and bodyguards, and anything by its hash.")
             .link("World", worldM, "Time and weather, clear the area, freeze traffic, riot mode, traffic and peds, gravity, "
                   "reveal the map.")
             .link("NPC Inspector", npcM, "Director mode: scan, select and mark the peds around you, then command them, give them "

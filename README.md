@@ -1,11 +1,12 @@
-# splitpath-kerosene v0.12.1-alpha (splitpath-mods fork)
+# splitpath-kerosene v0.12.1-alpha.2 (splitpath-mods fork)
 
 > **splitpath-kerosene is the [splitpath-mods](https://github.com/splitpath-mods) fork of [Kerosene](https://github.com/ACDevkit/Kerosene).**
 > Kerosene is made by **ACDevkit and the Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it
-> goes to them. This fork renames the mod to splitpath-kerosene and adds [a few features](#what-this-fork-adds) on top of
-> upstream's `main`. The rest of this README is upstream's, with the mod's name and file names changed to the fork's; the
-> credits are upstream's, word for word. This is **not an official Kerosene release**: please report problems with the
-> fork [here](https://github.com/splitpath-mods/splitpath-kerosene/issues), not to upstream.
+> goes to them. **The native menu is upstream Kerosene, unchanged.** Everything this fork adds is
+> [Lua](#what-this-fork-adds): a built-in Lua 5.4 scripting layer, and the fork's features as Lua scripts under
+> **Lua Scripts > Native Scripts**. The rest of this README is upstream's, with the mod's name and file names changed
+> to the fork's; the credits are upstream's, word for word. This is **not an official Kerosene release**: please report
+> problems with the fork [here](https://github.com/splitpath-mods/splitpath-kerosene/issues), not to upstream.
 
 <p align="center">
   <img src="art/splitpath-kerosene-banner.png" alt="splitpath-kerosene" width="70%">
@@ -13,8 +14,6 @@
 
 <p align="center">
   <img src="art/portwatch/gallery-1.png" alt="splitpath-kerosene menu: main menu, Player and Menu Settings" width="100%">
-  <img src="art/portwatch/gallery-2.png" alt="splitpath-kerosene menu: Bodyguards &amp; Peds, NPC Duel and Protection &amp; Repair" width="100%">
-  <img src="art/portwatch/gallery-3.png" alt="splitpath-kerosene menu: Lua Scripts and Police Traffic" width="100%">
 </p>
 
 <p align="center">
@@ -31,10 +30,6 @@ built on the **ViceHook** SDK. Offline only.
 
 **Kerosene community (upstream):** [Discord](https://discord.gg/sDN7XhsYy7) · [Fluxer](https://fluxer.gg/FzUNNmdM) · [YouTube](https://www.youtube.com/@GetKerosene) · [X](https://x.com/KEROSENEGG)
 
-| Your build | You download |
-|---|---|
-| **VIctory**, **foxhound**, **Ocean Drive**, **darner** | [`splitpath-kerosene-<version>-victory-darner.zip`](https://github.com/splitpath-mods/splitpath-kerosene/releases) |
-| **larp** (CNF) and its forks: GIMZZY's build, **larp-amd**, **Nerr**, **MiniXS**, LarpCity, **bandaid**; also **Vodka** | `splitpath-kerosene-<version>-larp.zip` from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases) |
 | Your build | You download |
 |---|---|
 | **VIctory**, **foxhound**, **Ocean Drive**, **darner** | [`splitpath-kerosene-<version>-victory-darner.zip`](https://github.com/splitpath-mods/splitpath-kerosene/releases) |
@@ -122,18 +117,26 @@ Every change, with credits, is in the [changelog](CHANGELOG.md).
 
 ## What this fork adds
 
-Everything here is story mode only, like splitpath-kerosene. For details, menu paths and credits, see [FORK.md](FORK.md).
+**This fork is Lua.** The native menu is upstream Kerosene's, feature for feature; the fork adds a Lua scripting layer
+and ships its own features as Lua scripts. For menu paths and credits, see [FORK.md](FORK.md). Story mode only.
 
-- **Lua Scripts** (main menu): runs your own `.lua` files from `mods\splitpath-kerosene\scripts\`. Lua 5.4.7 is built in,
-  with its own API for menus, natives, entities and coroutines. Docs: [docs/LUA.md](docs/LUA.md).
-- **Lua Scripts > Native Scripts** groups vehicle theft, nearby traffic, your vehicle, nearby peds and world controls
-  by category. **Manage Scripts** has the switches, hotkeys, console and frame times for each script.
-- **Bodyguards & Peds (Simple Trainer)** (Spawner): random or custom bodyguards, random weapons, drivers that follow
-  you or drive you, attackers, spawned or saved peds hired as bodyguards, and animations on your guards.
-- **Duel** (Spawner > Bodyguards & Peds): two armed NPCs fight each other, each with its own weapon loadout.
-- **NPC weapon kits**: spawned and hired peds are armed through the game's inventory, so they no longer spawn unarmed.
-- **Police Traffic** (World > Traffic & Peds): more patrol cars in ordinary traffic.
-- **Increased Mass** and **Mass Strength** (Vehicle > Protection & Repair): a ramming mode in the style of Menyoo's.
+**The Lua layer** (**Lua Scripts** on the main menu): runs `.lua` files from `mods\splitpath-kerosene\scripts\`. Lua
+5.4.7 is built in, with an API for menus, all 6,829 natives, entities, peds, the world and coroutines (API version 5).
+**Manage Scripts** has each script's switch, hotkeys, console and frame times. Docs: [docs/LUA.md](docs/LUA.md).
+
+**The bundled scripts** (**Lua Scripts > Native Scripts**), all started the first time you run the mod:
+
+| Script | Where | What it does |
+|---|---|---|
+| `simple_trainer.lua` | Peds > Bodyguards & Peds (Simple Trainer) | Random or custom-model bodyguards and squads, armed; hire the nearest ped; random animations on your guards; drivers that follow you or drive you to the waypoint; attackers on foot or in cars |
+| `duel.lua` | Peds > Duel | Armed NPCs fight each other: per-fighter model, weapons (kits, a category or an exact weapon), health, accuracy, skill and style; up to 10 pairs at once, free-for-all or team mode |
+| `increased_mass.lua` | Vehicles > Increased Mass | Ramming mode in the style of Menyoo's: cars you hit are shoved away and you keep your speed, x1 to x4 |
+| `police_traffic.lua` | World > Police Traffic | More patrol cars in ordinary traffic (x1.5, x2, x3) |
+| `utilities.lua` | World, Vehicles, Peds | Clear Area, Clear World, Delete Nearby Vehicles / Peds, Continuous Clear, Gravity Level, and helpers for your vehicle and nearby peds |
+| `vehicle_theft.lua` | Vehicles > Vehicle Theft | Peds steal the cars around you |
+
+Stop any of them in **Manage Scripts** and it stays stopped. Edit one, press **Reload Running Scripts**, and the
+change is in the game without a restart.
 
 **Why Lua scripts?** The mod is C++, so every change to it needs a compiler, a rebuild and a new `.asi`. Lua scripts
 don't:
@@ -143,13 +146,15 @@ don't:
 - **The whole game:** all 6,829 natives are there, so a script doesn't wait for a C++ feature.
 - **Easy to share:** a feature is one `.lua` file you drop in `scripts\`.
 - **Safe:** sandboxed to the mod's folder; an error stops only that script, and a stuck one is stopped after 2 seconds.
+- **Upstream stays upstream:** the native menu is Kerosene's own code, so merging each new Kerosene release is easy.
 
 More in [docs/LUA.md](docs/LUA.md#why-a-lua-layer).
 
 **Getting it:** download splitpath-kerosene from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases). Upstream's official Kerosene
-releases on kerosene.gg **don't** include these features. Or build it from this repository (see [Building from source](#building-from-source)): put
+releases on kerosene.gg **don't** include the Lua layer or these scripts. Or build it from this repository (see [Building from source](#building-from-source)): put
 `build\splitpath-kerosene.asi` in your mods folder and copy the `data` folder's contents into `mods\splitpath-kerosene\`, the same way
 the release zips are laid out. `release.bat` builds both zips with the fork's files included.
+
 ## Install
 
 1. Download the zip for your build (the table at the top) from [the releases page](https://github.com/splitpath-mods/splitpath-kerosene/releases).

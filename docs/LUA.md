@@ -37,7 +37,9 @@ without installing a script.
   its own page directly under **Lua Scripts**.
 - Use **Lua Scripts > Manage Scripts** to start or stop a script and find its hotkeys, console and frame time.
 - Scripts that are running when the game closes start again the next time it runs (the list is in `scripts\running.txt`).
-  The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft` and `utilities`).
+  The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft`, `utilities`, `simple_trainer`,
+  `duel`, `increased_mass` and `police_traffic`). A bundled script that an update adds starts once by itself
+  (`scripts\bundled.txt` lists the ones already offered); stop it in Manage Scripts and it stays stopped.
 - **Manage Scripts > Reload Running Scripts** stops each running script and loads it again from its file.
 - An error is written to `ViceHook.log` with a stack trace, shown in the corner, and shown as **Last Error** under the
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
@@ -45,9 +47,16 @@ without installing a script.
 - A script that runs 2 seconds without `util.yield()` is stopped, so a loop that forgets to yield can't freeze the game.
 - **Turn Everything Off** (Settings) stops every script.
 
-**Vehicles > Vehicle Theft** comes from `vehicle_theft.lua`. Its **How They Steal > Debug Log** switch writes
-progress to `ViceHook.log`. The other vehicle pages, **Peds > Nearby Peds** and the **World** controls come
-from `utilities.lua`.
+The fork's own features are all scripts; the native menu has upstream Kerosene's features only.
+
+| Native Scripts page | Script |
+|---|---|
+| **Vehicles > Vehicle Theft** (its **How They Steal > Debug Log** writes progress to `ViceHook.log`) | `vehicle_theft.lua` |
+| **Vehicles > Increased Mass** (and Mass Strength) | `increased_mass.lua` |
+| **Peds > Bodyguards & Peds (Simple Trainer)**: random or custom guards, random weapons, drivers, attackers, hiring the nearest ped, animations on guards | `simple_trainer.lua` |
+| **Peds > Duel** | `duel.lua` |
+| **World > Police Traffic** | `police_traffic.lua` |
+| **Vehicles > Nearby Vehicles**, **My Vehicle**, **Peds > Nearby Peds** and the **World** controls (Clear Area, Gravity...) | `utilities.lua` |
 
 **Updating an older installation.** Keep your existing `scripts\running.txt` and replace the previous utilities
 script's entry with `utilities` if it was enabled. Remove the previous copy of that script and rename its file
@@ -207,7 +216,7 @@ experimental and dynamic pages are excluded. Only the following rows are availab
 | `util.model_key(name)` | The game's 64-bit model key, for spawning |
 | `util.models("peds" \| "vehicles")` | splitpath-kerosene's model lists: `{name, category, key, state}` each. `state` is 1 if the game takes the model, -1 if it doesn't, 0 if not checked yet |
 | `util.is_ped_model(model)`, `util.is_vehicle_model(model)` | |
-| `util.arm_ped(ped, kit)` | Gives a weapon kit ("Random Gun", "Assault", "Pistols", "Shotguns"...) and waits until it's done |
+| `util.arm_ped(ped, kit)` | Gives a weapon kit ("Random Gun", "Assault", "Pistols", "Shotguns"...; `peds.weapon_kits()` lists them), or one weapon by its hash (API 5), and waits until it's done |
 | `util.ground_z(pos)` | The ground's height there, or `nil` |
 | `util.waypoint()` | The map waypoint as a `v3`, or `nil` |
 | `util.current_time_millis()`, `util.seconds()` | |
@@ -218,7 +227,7 @@ experimental and dynamic pages are excluded. Only the following rows are availab
 | `util.share(key, value)`, `util.shared(key)` | A copy of `value` every script can read. `nil` removes it, and it goes when the script that shared it stops |
 | `util.expose(name, fn)`, `util.call(script, name, ...)` | Lets other scripts run `fn`: `util.call("my_lib", "add", 2, 3)`. See [Sharing between scripts](#sharing-between-scripts) |
 | `util.is_script_running(script)` | By file name, without `.lua` |
-| `util.api_version`, `util.version` | The API's version and `"splitpath-kerosene <version>"`. `2` added directx, filesystem, keys, entity helpers, `native_info` and the sandbox; `3` added saved values, hotkeys, colour rows, frame time and sharing between scripts. `4` adds events, built-in controls, textures, debug helpers and a console |
+| `util.api_version`, `util.version` | The API's version and `"splitpath-kerosene <version>"`. `2` added directx, filesystem, keys, entity helpers, `native_info` and the sandbox; `3` added saved values, hotkeys, colour rows, frame time and sharing between scripts. `4` added events, built-in controls, textures, debug helpers and a console. `5` adds `peds` and `world` |
 
 ### Events
 
@@ -296,6 +305,26 @@ A model can be a name from `splitpath-kerosene\peds.txt` or `vehicles.txt` (`"sa
 | `entities.apply_force(e, force [, type])` | An impulse through its centre of mass (type 1 unless given), the push Increased Mass uses |
 
 These helpers use natives that splitpath-kerosene's own features call, so they are the safe way to do those things.
+
+### peds and world
+
+API 5: what the bundled scripts need beyond the natives. They run splitpath-kerosene's own code, with this game
+build's ids, so a script doesn't have to know them.
+
+| Function | |
+|---|---|
+| `peds.hire_bodyguard(ped)` | Into your squad (Spawner > Bodyguards), as Recruit Aimed Ped does, not armed. `true`, or `false` and why (squad full, police...) |
+| `peds.bodyguards()` | Your guards still standing |
+| `peds.ally(ped)` | On your side and as hard to scare as a guard, but not in the squad (a driver). Repeat it now and then |
+| `peds.is_human(ped)` | `false` for animals |
+| `peds.combat_style(ped, style)` | `{ability = 0..2, movement = 0..3, range = 0..3, target_loss = 0..2, on = {flags}, off = {flags}}`: ability Poor, Average, Professional; movement Stationary, Defensive, Will Advance, Will Retreat; range Near to Very Far; target loss Exit, Never Lose, Search. Flags by name: `"AlwaysFight"`, `"CanChaseTargetOnFoot"`, `"DisableFleeFromCombat"`, `"UseVehicle"`, `"DoDrivebys"`... (src/engine.h's `combat::Flag`) |
+| `peds.fight(ped, target)`, `peds.in_combat_with(ped, target)` | |
+| `peds.ignore_events(ped)`, `peds.clear_tasks(ped [, now])` | |
+| `peds.put_in_vehicle(ped, vehicle [, seat])`, `peds.vehicle_of(ped)` | Seat -1 is the driver's |
+| `peds.drive_to(ped, vehicle, pos, speed, style)`, `peds.drive_wander(ped, vehicle, speed, style)`, `peds.drive_after(ped, vehicle, target, speed, style)` | Speed in m/s, style the game's driving flags (786603 normal). `false` when this build has no such task |
+| `peds.play_random_animation(ped)` | A people animation from the Animations page; returns its name |
+| `peds.weapon_kits()`, `peds.weapon_categories()`, `peds.weapons_in(category)` | Kit names for `util.arm_ped`; `weapons_in` gives `{name, hash}` |
+| `world.clear_area(radius [, what])` | World > Clear Area's sweep: 0 everything, 1 peds, 2 vehicles. Keeps you, your cars, bodyguards and story characters. Returns how many went |
 
 ### v3
 
