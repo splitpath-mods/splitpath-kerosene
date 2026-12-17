@@ -18,7 +18,7 @@ local cfg = {
     radius = 60,        -- m: how far to look for vehicles
     spawn_dist = 15,    -- m: how far from its car a thief appears
     include_yours = false,
-    approach = 1,       -- 1: run to the car, then get in; 2: the enter task from the start (as the original script)
+    approach = 1,       -- 1: run to the car, then get in; 2: the enter task from the start
     pace = 2,           -- 1 walk, 2 run, 3 sprint
     door_dist = 4,      -- m: Run Then Enter switches to the enter task this close
     flags = 9,          -- TASK_ENTER_VEHICLE flags: 1 resume if interrupted + 8 jack whoever is in it
@@ -402,20 +402,20 @@ menu.list_select(after, "Then", {}, "Drive off; drive off with the doors locked;
     .. "(off when there is none).", { "Drive Away", "Doors Locked", "Drive to You", "Drive to Waypoint" }, cfg.after,
     function(v) cfg.after = v end)
 menu.slider(after, "Driving Speed", {}, "km/h", 20, 250, cfg.speed, 10, function(v) cfg.speed = v end)
-menu.list_select(after, "Driving Style", {}, "How they treat traffic. Ignore Everything is the original script's.",
+menu.list_select(after, "Driving Style", {}, "How they treat traffic. Ignore Everything drives straight through.",
     { "Normal", "Rushed", "Avoid Traffic", "Ignore Everything" }, cfg.style, function(v) cfg.style = v end)
 
 local tune = menu.list(root, "How They Steal", {}, "The approach, the enter task's flags and the fallbacks: change them "
     .. "here if thieves don't take the cars the way they should.")
 menu.list_select(tune, "Approach", {}, "Run Then Enter: run up to the car, then the enter task at the door. Enter Task Only: "
-    .. "the enter task from where they appear, like the original script.", { "Run Then Enter", "Enter Task Only" }, cfg.approach,
+    .. "the enter task from where they appear.", { "Run Then Enter", "Enter Task Only" }, cfg.approach,
     function(v) cfg.approach = v end)
 menu.list_select(tune, "Pace", {}, "How they move to the car.", { "Walk", "Run", "Sprint" }, cfg.pace, function(v) cfg.pace = v end)
 menu.slider(tune, "Door Distance", {}, "How close Run Then Enter gets before the enter task (m).", 2, 10, cfg.door_dist, 1,
     function(v) cfg.door_dist = v end)
 local flags_row
 menu.list_select(tune, "Enter Flags", {}, "TASK_ENTER_VEHICLE's flags. 1 resume if interrupted, 8 jack whoever is in it, "
-    .. "16 warp into the seat (the original script's 24 = 8 + 16: that's why they appeared inside).",
+    .. "16 warp into the seat (24 = 8 + 16 puts them straight inside).",
     { { 9, "Jack, Keep Trying (9)" }, { 8, "Jack (8)" }, { 1, "Polite (1)" }, { 24, "Warp In (24)" }, { 0, "None (0)" } }, cfg.flags,
     function(v)
         cfg.flags = v

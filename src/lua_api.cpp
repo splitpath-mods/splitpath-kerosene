@@ -140,6 +140,7 @@ struct Script {
     std::string stateSaved;  // what the file holds, to write it only when something changed
     double stateCheckAt = 0;
     int hotkeyUi = -1;    // its Hotkeys page in Manage Scripts
+    bool offered = false; // in the folder when the scripts last started or were reloaded (Reload Scripts starts the rest)
 };
 
 struct JobResult {
@@ -3145,9 +3146,38 @@ void rebuildNative(ui::Menu& m) {
     if (m.items.empty()) m.info("No active categories", "Start a script in Manage Scripts.");
 }
 
+// Lua Scripts > Reload Scripts: every running script loads again from its file, and a .lua file that wasn't in the
+// folder before starts too. Scripts you stopped stay stopped.
+void reloadScripts() {
+    scan();
+    int reloaded = 0, added = 0;
+    for (auto& s : g_scripts) {
+        const bool isNew = s->present && !s->offered;
+        if (s->present) s->offered = true;
+        if (s->running) {
+            g_asks.push_back({s.get(), Ask::Reload});
+            ++reloaded;
+        } else if (isNew) {
+            g_asks.push_back({s.get(), Ask::Start});
+            util::log("lua: new script %s.lua started", s->name.c_str());
+            ++added;
+        }
+    }
+    util::notify("Lua: %d reloaded, %d new started", reloaded, added);
+}
+
+void openScriptsFolder() {
+#ifdef _WIN32
+    ShellExecuteW(nullptr, L"open", scriptsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#endif
+}
+
 void rebuildList(ui::Menu& m) {
     m.link("Native Scripts", g_nativeId, "Browse features by category.")
         .link("Manage Scripts", g_manageId, "Start, stop or reload scripts, bind keys and open the console.");
+    m.action("Reload Scripts", "Loads every running script again from its file and starts any new .lua file in the "
+             "scripts folder, without restarting the game. Scripts you stopped stay stopped.", [] { reloadScripts(); });
+    m.action("Open Scripts Folder", "Opens mods\\splitpath-kerosene\\scripts in Explorer.", [] { openScriptsFolder(); });
     for (const auto& s : g_scripts) {
         if (!s->running || s->pages.empty()) continue;
         const Page& root = s->pages.front();
@@ -3200,11 +3230,7 @@ void rebuildManage(ui::Menu& m) {
         for (auto& s : g_scripts)
             if (s->running) g_asks.push_back({s.get(), Ask::Stop});
     });
-    m.action("Open Scripts Folder", "Opens mods\\splitpath-kerosene\\scripts in Explorer.", [] {
-#ifdef _WIN32
-        ShellExecuteW(nullptr, L"open", scriptsDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-#endif
-    });
+    m.action("Open Scripts Folder", "Opens mods\\splitpath-kerosene\\scripts in Explorer.", [] { openScriptsFolder(); });
 }
 
 }  // namespace
@@ -3239,10 +3265,13 @@ void tick(double now) {
     if (!g_autoStarted && game::me().valid()) {
         g_autoStarted = true;
         scan();
+        for (auto& s : g_scripts)
+            if (s->present) s->offered = true;
         // The first time, with no list yet: the scripts splitpath-kerosene ships that are meant to be on. A bundled script
         // added in a later version (scripts\bundled.txt doesn't list it yet) starts once too, so an update brings it in.
         static const char* const kBundled[] = {"vehicle_theft", "utilities", "simple_trainer", "duel", "increased_mass",
-                                               "police_traffic"};
+                                               "police_traffic", "vehicle_controls", "powers",
+                                               "area_effects"};
         std::vector<std::string> lines = util::readLines(runningFile());
         if (!util::fileExists(runningFile())) lines.clear();
         const std::wstring bundledFile = scriptsDir() + L"bundled.txt";

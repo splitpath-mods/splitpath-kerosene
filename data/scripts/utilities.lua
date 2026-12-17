@@ -49,10 +49,6 @@ menu.toggle(world_page, "Continuous Clear", {}, "Clear the area again every 1.5 
     util.log("utilities: continuous clear " .. (on and "on" or "off"))
 end, false)
 
-menu.slider(world_page, "Gravity Level", {}, "0 is normal, 3 is almost none.", 0, 3, 0, 1, function(v)
-    if call("gravity", function() MISC.SET_GRAVITY_LEVEL(v) end) then util.log("utilities: gravity level " .. v) end
-end)
-
 menu.action(world_page, "Delete Nearby Vehicles", {}, "Delete the vehicles within the clear radius (yours are kept).", function()
     say(clear_area(clear_radius, 2) .. " vehicle(s) deleted")
 end)
@@ -70,62 +66,7 @@ util.create_tick_handler(function()
     return true
 end)
 
--- ============================================================ Nearby vehicles
-local veh = menu.list(vehicles, "Nearby Vehicles", {}, "Everything here acts on the vehicles around you, not yours.")
-local chaos_speed = 100
-
-local function each_vehicle(fn)
-    local mine = my_car()
-    for _, v in ipairs(entities.nearby_vehicles(120, 48)) do
-        if v ~= mine and entities.exists(v) then fn(v) end
-    end
-end
-
-menu.toggle_loop(veh, "Godmode Nearby Vehicles", {}, "Cars around you cannot be damaged.",
-    function()
-        each_vehicle(function(v) call("god_vehicle", function() ENTITY.SET_ENTITY_CAN_BE_DAMAGED(v, false) end) end)
-    end, function()
-        each_vehicle(function(v) call("god_vehicle_off", function() ENTITY.SET_ENTITY_CAN_BE_DAMAGED(v, true) end) end)
-    end)
-
-menu.toggle_loop(veh, "Wreck All Nearby", {}, "Beats every nearby car into scrap.",
-    function()
-        each_vehicle(function(v)
-            call("wreck_body", function() VEHICLE.SET_VEHICLE_BODY_HEALTH(v, 0.0) end)
-            call("wreck_engine", function() VEHICLE.SET_VEHICLE_ENGINE_HEALTH(v, 0.0) end)
-        end)
-    end)
-
-menu.toggle_loop(veh, "Halt Traffic", {}, "Every nearby car is brought to a dead stop.",
-    function()
-        each_vehicle(function(v) call("halt", function() VEHICLE.BRING_VEHICLE_TO_HALT(v, 0.0, -1, true) end) end)
-    end)
-
-menu.toggle_loop(veh, "Levitate Vehicles", {}, "Turns their gravity off and pushes them up.",
-    function()
-        each_vehicle(function(v)
-            call("levitate_gravity", function() VEHICLE.SET_VEHICLE_GRAVITY(v, false) end)
-            call("levitate_force", function() ENTITY.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(v, 4, v3(0.0, 0.0, 5.0), true, true, true, true) end)
-        end)
-    end, function()
-        each_vehicle(function(v) call("levitate_off", function() VEHICLE.SET_VEHICLE_GRAVITY(v, true) end) end)
-    end)
-
-menu.slider(veh, "Chaos Speed", {}, "The speed vehicles are forced to while chaos is on.", 30, 300, 100, 10, function(v) chaos_speed = v end)
-
-menu.toggle_loop(veh, "Vehicle Chaos", {}, "Every nearby car drives itself at the chaos speed, out of control.",
-    function()
-        each_vehicle(function(v)
-            call("chaos_control", function() VEHICLE.SET_VEHICLE_OUT_OF_CONTROL(v, false, true, nil) end)
-            call("chaos_speed", function() VEHICLE.SET_VEHICLE_FORWARD_SPEED(v, chaos_speed, false) end)
-            call("chaos_gravity", function() VEHICLE.SET_VEHICLE_GRAVITY(v, true) end)
-        end)
-    end, function()
-        each_vehicle(function(v)
-            call("chaos_off_speed", function() VEHICLE.SET_VEHICLE_FORWARD_SPEED(v, 0.0, false) end)
-            call("chaos_off_control", function() VEHICLE.SET_VEHICLE_OUT_OF_CONTROL(v, false, false, nil) end)
-        end)
-    end)
+-- Nearby Vehicles moved to World > Area Effects (area_effects.lua), with a radius of its own.
 
 -- ================================================================== My vehicle
 local mine = menu.list(vehicles, "My Vehicle", {}, "Acts on the car you are driving.")

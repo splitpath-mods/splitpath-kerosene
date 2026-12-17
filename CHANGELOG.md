@@ -5,6 +5,65 @@ Kerosene was called Vice VI up to 0.4.2-alpha; entries before 0.5.0 use the old 
 Versions follow MAJOR.MINOR.PATCH with a tag while in development (`-alpha`, `-beta`). The version lives in
 `src/version.h`; bump it and add an entry here for every build you hand out.
 
+## 0.12.1-alpha.3 (2026-12-17, splitpath-kerosene)
+
+**Three new scripts: Vehicle Controls, Powers and Area Effects; a Reload Scripts button; Police Traffic that
+really adds patrol cars.**
+
+### Added
+
+- **Vehicles > Vehicle Controls** (`vehicle_controls.lua`): for the car you're in or the last one you drove. Open,
+  close, break off or delete each door, the hood and the trunk; lock or unlock it; roll the windows down or up or smash
+  them; keep the engine off, start it, keep it running when you get out, kill it or blow the car up; burst all tyres
+  or flatten the front ones; headlights always on or off, hazard lights, arm the alarm, mute the horn; Boost Forward,
+  Launch, Slingshot, Hop and Reverse Direction with their own speeds; Bring My Last Car and Get Back In My Last Car.
+- **Player > Powers** (`powers.lua`): Custom Max Health (100 to 9000, kept while on, the game's own back when off),
+  Fill Health, a Health Readout, and The Force: hold Num 9 to lift, Num 6 to slam down or Num 8 to push away the cars
+  (and, if on, people) around you, with its own reach and strength.
+- **World > Area Effects** (`area_effects.lua`): everything within a radius you set, 10 m to 1.5 km, leaving you,
+  your car, your last car (optional), your bodyguards and whoever is in your car alone. Vehicles: repair (once or
+  kept repaired), indestructible, kill engines, wreck, burst tyres, explode (once or as they come), delete; open,
+  close, break off doors, smash windows, lock, unlock, alarms, hazards, headlights; engines off, start engines, throw
+  drivers out, drivers go crazy or calm down, horns; launch, slingshot, boost, push away, pull to you, brake, halt
+  traffic, flip, spin, levitate, dancing vehicles and vehicle chaos. People: kill, explode, set on fire, put out,
+  launch, push away, riot, everyone attacks you, arm them with a kit, invincible; hands up, cower, dance, freeze,
+  follow you, get out of vehicles, calm down, hire all as bodyguards, delete.
+- **Vehicle Controls > Repair**: fixes the car you're in, or with Acts On: My Last Car the last one you drove, from
+  anywhere.
+- The three new scripts start by themselves the first time this version runs.
+- **Lua Scripts > Reload Scripts**: loads every running script again from its file and starts any new `.lua` file
+  in the scripts folder, without restarting the game; scripts you stopped stay stopped. **Lua Scripts > Open Scripts
+  Folder** opens the folder in Explorer (both were only under Manage Scripts, and the old reload never picked up
+  new files).
+
+### Fixed
+
+- **Vehicle Controls > Doors**: Front Right opened nothing and Rear Left opened the passenger door. The game numbers
+  its doors front left, rear left, front right, rear right; the rows follow that now.
+- **Vehicle Controls > Locks** offers Locked (Others), Locked for Me Too and Locked, Keep Me Inside, and says the lock
+  state the game took. Plain Locked never kept you out.
+- **Powers > Custom Max Health** set the maximum every frame and flooded the log: GTA VI works the maximum out from the
+  character's strength, so the old call never stuck. It uses the entity maximum now and announces each change once.
+- **Levitate** (now in Area Effects): cars that floated out of range never got their gravity back and stayed in the
+  air. They hover at a set height now, and every car it touched drops when it goes off, wherever it is.
+- **Vehicles > Nearby Vehicles** moved from `utilities.lua` to Area Effects.
+- **Police Traffic** did nothing you could see: raising the traffic density never brought more police, since the
+  police share of traffic is the game's own data. It now swaps passing civilian cars, well away from you, for patrol
+  cars with an officer at the wheel, in the same lane at the same speed, and keeps 3 to 16 of them around you
+  (**Patrols**); **Remove Patrols** deletes them.
+- **Gravity Level** (Native Scripts > World) did nothing: the game's world gravity setting has no effect in GTA VI.
+  **Area Effects > Gravity** replaces it: vehicles in range keep half, a sixth, a twentieth or none of their gravity
+  (your own car too if you want).
+- **Area Effects > Riot** and **Everyone Attacks Me**: people walked away instead of fighting. They now draw a gun,
+  ignore what happens around them and never flee, the way Simple Trainer's attackers do, and Riot keeps going (new
+  people join) until you switch it off. **Riot Includes Me** lets them go for you too.
+- **Area Effects > Hands Up, Cower, Follow Me**: they now stop what they're doing first, so ambient reactions don't
+  cancel the order.
+- **Area Effects > Set Off Alarms** only armed them. It now also breaks a rear window, which sets an armed alarm off,
+  and says how many went off. **Horns** is gone: the game has no horn call a script can use here.
+- **Area Effects > Spare My Bodyguards** (on by default): turn it off and People > Delete All removes your
+  bodyguards too.
+
 ## 0.12.1-alpha.2 (2026-12-17, splitpath-kerosene)
 
 **The fork is Lua now.** The native menu is upstream Kerosene 0.12.1, feature for feature; every splitpath-kerosene

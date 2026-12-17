@@ -1,7 +1,7 @@
 # splitpath-kerosene Lua scripts
 
 splitpath-kerosene runs your own `.lua` scripts, in story mode. A script adds its own page to the menu, calls the game's natives,
-spawns peds and vehicles and runs code every frame. Edit a script, press **Reload Running Scripts**, and the change is in
+spawns peds and vehicles and runs code every frame. Edit a script, press **Reload Scripts**, and the change is in
 the game: no Visual Studio, no rebuilding splitpath-kerosene.
 
 The API (`menu`, `util`, `entities`, `players`, `memory`, `v3`) is splitpath-kerosene's own, and offline only: there are
@@ -12,7 +12,7 @@ no other players, and nothing here touches the network.
 splitpath-kerosene itself is C++, and every change to it means Visual Studio, a rebuild and a new `.asi`. The Lua layer
 is there so that most new features don't have to go through that:
 
-- **Fast to try things.** Edit a script, press **Reload Running Scripts**, and the change is in the game a moment later,
+- **Fast to try things.** Edit a script, press **Reload Scripts**, and the change is in the game a moment later,
   without restarting it. Timings and flags can be rows on the script's own page, so you can tune them while you play.
 - **No compiler needed.** A text editor is enough to write a script. The annotations in `lua\types\` give your editor
   autocomplete and argument types for the API and every native.
@@ -33,14 +33,17 @@ without installing a script.
 ## Using scripts
 
 - Put `.lua` files in `mods\splitpath-kerosene\scripts\`.
-- Open **Lua Scripts > Native Scripts** to browse **Vehicles**, **Peds** and **World**. A script can also have
+- Open **Lua Scripts > Native Scripts** to browse **Vehicles**, **Peds**, **Player** and **World**. A script can also have
   its own page directly under **Lua Scripts**.
 - Use **Lua Scripts > Manage Scripts** to start or stop a script and find its hotkeys, console and frame time.
 - Scripts that are running when the game closes start again the next time it runs (the list is in `scripts\running.txt`).
   The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft`, `utilities`, `simple_trainer`,
-  `duel`, `increased_mass` and `police_traffic`). A bundled script that an update adds starts once by itself
+  `duel`, `increased_mass`, `police_traffic`,
+  `vehicle_controls`, `powers` and `area_effects`). A bundled script that an update adds starts once by itself
   (`scripts\bundled.txt` lists the ones already offered); stop it in Manage Scripts and it stays stopped.
-- **Manage Scripts > Reload Running Scripts** stops each running script and loads it again from its file.
+- **Lua Scripts > Reload Scripts** loads every running script again from its file and starts any new `.lua` file
+  you put in the folder, without restarting the game (scripts you stopped stay stopped). **Open Scripts Folder**
+  next to it opens `scripts\` in Explorer. **Manage Scripts > Reload Running Scripts** reloads only the running ones.
 - An error is written to `ViceHook.log` with a stack trace, shown in the corner, and shown as **Last Error** under the
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
   script.
@@ -56,7 +59,10 @@ The fork's own features are all scripts; the native menu has upstream Kerosene's
 | **Peds > Bodyguards & Peds (Simple Trainer)**: random or custom guards, random weapons, drivers, attackers, hiring the nearest ped, animations on guards | `simple_trainer.lua` |
 | **Peds > Duel** | `duel.lua` |
 | **World > Police Traffic** | `police_traffic.lua` |
-| **Vehicles > Nearby Vehicles**, **My Vehicle**, **Peds > Nearby Peds** and the **World** controls (Clear Area, Gravity...) | `utilities.lua` |
+| **Vehicles > Vehicle Controls**: doors, windows, locks, lights, engine, tyres, launches, your last car | `vehicle_controls.lua` |
+| **World > Area Effects**: vehicles and people within a radius (repair, wreck, launch, levitate, dancing vehicles, riots...) | `area_effects.lua` |
+| **Player > Powers**: custom max health, health readout, the Force (Num 9 / Num 6 / Num 8) | `powers.lua` |
+| **Vehicles > My Vehicle**, **Peds > Nearby Peds** and the **World** controls (Clear Area, Gravity...) | `utilities.lua` |
 
 **Updating an older installation.** Keep your existing `scripts\running.txt` and replace the previous utilities
 script's entry with `utilities` if it was enabled. Remove the previous copy of that script and rename its file
