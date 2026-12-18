@@ -5,6 +5,27 @@ Kerosene was called Vice VI up to 0.4.2-alpha; entries before 0.5.0 use the old 
 Versions follow MAJOR.MINOR.PATCH with a tag while in development (`-alpha`, `-beta`). The version lives in
 `src/version.h`; bump it and add an entry here for every build you hand out.
 
+## 0.12.1-alpha.4 (2026-12-18, splitpath-kerosene)
+
+**Emergency Services: call police, SWAT, paramedics, firefighters or the military.**
+
+### Added
+
+- **World > Emergency Services** (`emergency_services.lua`): call a unit to you or to your waypoint. Police patrol,
+  three-car backup, police helicopter (circles over you), roadblock 60 m ahead, SWAT van, SWAT helicopter (the team
+  ropes down), paramedics (they walk up and heal you), fire department (they put out the fires around them), military
+  patrol, military helicopter, tank and coast guard. Each crew drives in from 70 to 250 m away (Code 3 or normal
+  driving) and stays a set time. Response: Respond (secure the scene), Back Me Up (on your side, fighting whoever
+  fights you) or Come For Me (police arrest you, soldiers attack). Game Dispatch: the game's own police through wanted
+  stars, and experimental law incidents at your position, your waypoint or on you, made with the game's incident
+  natives, with a type to try and Cancel Incidents.
+
+### Fixed
+
+- **Area Effects > Doors, Locks & Lights** and the README no longer list horns, which went in 0.12.1-alpha.3.
+- **docs/LUA.md**: Reload Scripts starts only a `.lua` file added since the scripts last loaded. A file that was
+  already in the folder at load and isn't running counts as stopped; start it once in Manage Scripts.
+
 ## 0.12.1-alpha.3 (2026-12-17, splitpath-kerosene)
 
 **Three new scripts: Vehicle Controls, Powers and Area Effects; a Reload Scripts button; Police Traffic that
@@ -24,7 +45,7 @@ really adds patrol cars.**
   your car, your last car (optional), your bodyguards and whoever is in your car alone. Vehicles: repair (once or
   kept repaired), indestructible, kill engines, wreck, burst tyres, explode (once or as they come), delete; open,
   close, break off doors, smash windows, lock, unlock, alarms, hazards, headlights; engines off, start engines, throw
-  drivers out, drivers go crazy or calm down, horns; launch, slingshot, boost, push away, pull to you, brake, halt
+  drivers out, drivers go crazy or calm down; launch, slingshot, boost, push away, pull to you, brake, halt
   traffic, flip, spin, levitate, dancing vehicles and vehicle chaos. People: kill, explode, set on fire, put out,
   launch, push away, riot, everyone attacks you, arm them with a kit, invincible; hands up, cower, dance, freeze,
   follow you, get out of vehicles, calm down, hire all as bodyguards, delete.

@@ -3271,7 +3271,7 @@ void tick(double now) {
         // added in a later version (scripts\bundled.txt doesn't list it yet) starts once too, so an update brings it in.
         static const char* const kBundled[] = {"vehicle_theft", "utilities", "simple_trainer", "duel", "increased_mass",
                                                "police_traffic", "vehicle_controls", "powers",
-                                               "area_effects"};
+                                               "area_effects", "emergency_services"};
         std::vector<std::string> lines = util::readLines(runningFile());
         if (!util::fileExists(runningFile())) lines.clear();
         const std::wstring bundledFile = scriptsDir() + L"bundled.txt";

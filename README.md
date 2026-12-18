@@ -1,4 +1,4 @@
-# splitpath-kerosene v0.12.1-alpha.3 (splitpath-mods fork)
+# splitpath-kerosene v0.12.1-alpha.4 (splitpath-mods fork)
 
 > **splitpath-kerosene is the [splitpath-mods](https://github.com/splitpath-mods) fork of [Kerosene](https://github.com/ACDevkit/Kerosene).**
 > Kerosene is made by **ACDevkit and the Kerosene contributors** ([kerosene.gg](https://kerosene.gg)), and all credit for it
@@ -135,7 +135,8 @@ and ships its own features as Lua scripts. For menu paths and credits, see [FORK
 | `utilities.lua` | World, Vehicles, Peds | Clear Area, Clear World, Delete Nearby Vehicles / Peds, Continuous Clear, and helpers for your vehicle and nearby peds (the nearby-vehicle effects are in Area Effects) |
 | `vehicle_theft.lua` | Vehicles > Vehicle Theft | Peds steal the cars around you |
 | `vehicle_controls.lua` | Vehicles > Vehicle Controls | Doors (open, close, break off), windows, locks, headlights, hazards, alarm, engine on/off/kill, burst tyres; boost, launch, slingshot and hop; bring back or get back in your last car |
-| `area_effects.lua` | World > Area Effects | Everything within a radius you set (10 m to 1.5 km): repair, wreck, explode, delete; doors, locks, alarms, lights; engines off, drivers out or driving mad, horns; launch, slingshot, push, pull, brake, halt traffic, flip, spin, levitate, dancing vehicles, chaos, low gravity; people: kill, burn, explode, launch, riot, attack you, arm, hands up, cower, dance, freeze, follow, hire |
+| `area_effects.lua` | World > Area Effects | Everything within a radius you set (10 m to 1.5 km): repair, wreck, explode, delete; doors, locks, alarms, lights; engines off, drivers out or driving mad; launch, slingshot, push, pull, brake, halt traffic, flip, spin, levitate, dancing vehicles, chaos, low gravity; people: kill, burn, explode, launch, riot, attack you, arm, hands up, cower, dance, freeze, follow, hire |
+| `emergency_services.lua` | World > Emergency Services | Call a police patrol, backup, a police helicopter, a roadblock, SWAT (van or helicopter that ropes down), paramedics who heal you, firefighters who put out fires, a military patrol, helicopter or tank, or the coast guard, to you or your waypoint; Response: secure the scene, back you up or come for you; plus the game's own dispatch (wanted stars, law incidents) |
 | `powers.lua` | Player > Powers | Custom max health (100 to 9000), a health readout, and the Force: lift, slam or push nearby cars and people with the number pad |
 
 Stop any of them in **Manage Scripts** and it stays stopped. Edit one, press **Lua Scripts > Reload Scripts** (it also starts any new script you add), and the

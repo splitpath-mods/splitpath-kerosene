@@ -194,7 +194,7 @@ menu.action(cond, "Delete All", {}, "Removes every vehicle in range.", function(
 end)
 
 -- ---- Doors, windows, locks, lights
-local body = menu.list(vroot, "Doors, Locks & Lights", {}, "Doors, windows, locks, alarms, horns and lights.")
+local body = menu.list(vroot, "Doors, Locks & Lights", {}, "Doors, windows, locks, alarms and lights.")
 menu.action(body, "Open All Doors", {}, "", function()
     say(count_v(function(v)
         for i = 0, 5 do call("door_open", function() VEHICLE.SET_VEHICLE_DOOR_OPEN(v, i, false, false) end) end

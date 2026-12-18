@@ -23,6 +23,7 @@ Lua scripts in `data/scripts`.
 | **Duel**: two armed NPCs fight each other, each with its own weapon loadout (kits, categories or single weapons). | Lua Scripts > Native Scripts > Peds > Duel | `data/scripts/duel.lua` |
 | **NPC weapon kits**: the scripts' peds are given their weapons through the game's inventory (`util.arm_ped`), so they don't spawn unarmed. The native menu keeps upstream's loadouts. | `util.arm_ped`, `peds.weapon_kits()` | `src/weapons.cpp` |
 | **Police Traffic**: more patrol cars in ordinary traffic. | Lua Scripts > Native Scripts > World > Police Traffic | `data/scripts/police_traffic.lua` |
+| **Emergency Services**: call police, SWAT, paramedics, firefighters, the military or the coast guard to you or your waypoint, and the game's own dispatch. | Lua Scripts > Native Scripts > World > Emergency Services | `data/scripts/emergency_services.lua` |
 | **Increased Mass** and **Mass Strength**: a ramming mode. Your car can't be wrecked, sticks to the road, and shoves every vehicle it touches with your speed × 3.5 (× 0.5 to × 4) without slowing down. | Lua Scripts > Native Scripts > Vehicles > Increased Mass | `data/scripts/increased_mass.lua` |
 
 The native menu is upstream Kerosene's, renamed: every fork feature above is a script, so it can be stopped,

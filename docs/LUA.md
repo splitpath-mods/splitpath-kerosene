@@ -39,10 +39,12 @@ without installing a script.
 - Scripts that are running when the game closes start again the next time it runs (the list is in `scripts\running.txt`).
   The first time, splitpath-kerosene starts the scripts it ships with (`vehicle_theft`, `utilities`, `simple_trainer`,
   `duel`, `increased_mass`, `police_traffic`,
-  `vehicle_controls`, `powers` and `area_effects`). A bundled script that an update adds starts once by itself
+  `vehicle_controls`, `powers`, `area_effects` and `emergency_services`). A bundled script that an update adds starts once by itself
   (`scripts\bundled.txt` lists the ones already offered); stop it in Manage Scripts and it stays stopped.
-- **Lua Scripts > Reload Scripts** loads every running script again from its file and starts any new `.lua` file
-  you put in the folder, without restarting the game (scripts you stopped stay stopped). **Open Scripts Folder**
+- **Lua Scripts > Reload Scripts** loads every running script again from its file and starts any `.lua` file
+  added to the folder since the scripts last loaded, without restarting the game (scripts you stopped stay stopped). A
+  file that was already there when the mod loaded (a game start or an Insert reload) and isn't running counts as
+  stopped: start it once in Manage Scripts and it starts by itself from then on. **Open Scripts Folder**
   next to it opens `scripts\` in Explorer. **Manage Scripts > Reload Running Scripts** reloads only the running ones.
 - An error is written to `ViceHook.log` with a stack trace, shown in the corner, and shown as **Last Error** under the
   script. An error in a menu callback or a thread stops only that callback. An error in the script's main body stops the
@@ -61,6 +63,7 @@ The fork's own features are all scripts; the native menu has upstream Kerosene's
 | **World > Police Traffic** | `police_traffic.lua` |
 | **Vehicles > Vehicle Controls**: doors, windows, locks, lights, engine, tyres, launches, your last car | `vehicle_controls.lua` |
 | **World > Area Effects**: vehicles and people within a radius (repair, wreck, launch, levitate, dancing vehicles, riots...) | `area_effects.lua` |
+| **World > Emergency Services**: call police, SWAT, paramedics, firefighters, the military or the coast guard; the game's own dispatch | `emergency_services.lua` |
 | **Player > Powers**: custom max health, health readout, the Force (Num 9 / Num 6 / Num 8) | `powers.lua` |
 | **Vehicles > My Vehicle**, **Peds > Nearby Peds** and the **World** controls (Clear Area, Gravity...) | `utilities.lua` |
 
